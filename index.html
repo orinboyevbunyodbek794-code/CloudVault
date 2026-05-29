@@ -1,0 +1,2609 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CloudVault — Secure Cloud Storage</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=DM+Sans:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+tailwind.config={darkMode:'class',theme:{extend:{fontFamily:{display:['Space Grotesk','sans-serif'],body:['DM Sans','sans-serif']}}}}
+</script>
+<style>
+:root{--accent:#14b8a6;--accent2:#f97316;--glass:rgba(20,24,36,0.6);--glass-border:rgba(148,163,184,0.08);--sidebar-w:260px;--topbar-h:64px}
+.light{--glass:rgba(255,255,255,0.6);--glass-border:rgba(15,23,42,0.06)}
+*{margin:0;padding:0;box-sizing:border-box;scrollbar-width:thin;scrollbar-color:rgba(148,163,184,0.2) transparent}
+::-webkit-scrollbar{width:6px}::-webkit-scrollbar-track{background:transparent}::-webkit-scrollbar-thumb{background:rgba(148,163,184,0.2);border-radius:3px}
+body{font-family:'DM Sans',sans-serif;overflow:hidden;height:100vh}
+h1,h2,h3,h4,h5,h6{font-family:'Space Grotesk',sans-serif}
+
+/* AUTH SCREEN */
+#auth-screen{position:fixed;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.auth-bg{position:absolute;inset:0;background:linear-gradient(135deg,#0b0e14 0%,#0f1a2e 40%,#0d2818 70%,#0b0e14 100%)}
+.light .auth-bg{background:linear-gradient(135deg,#f0fdf4 0%,#ecfdf5 40%,#f0fdfa 70%,#f8fafc 100%)}
+.auth-shape{position:absolute;border-radius:50%;filter:blur(80px);opacity:0.3;animation:floatShape 20s ease-in-out infinite}
+.auth-shape:nth-child(1){width:500px;height:500px;background:#14b8a6;top:-10%;left:-5%;animation-delay:0s}
+.auth-shape:nth-child(2){width:400px;height:400px;background:#f97316;bottom:-10%;right:-5%;animation-delay:-7s}
+.auth-shape:nth-child(3){width:300px;height:300px;background:#0ea5e9;top:50%;left:50%;animation-delay:-14s}
+@keyframes floatShape{0%,100%{transform:translate(0,0) scale(1)}33%{transform:translate(30px,-40px) scale(1.05)}66%{transform:translate(-20px,30px) scale(0.95)}}
+.auth-card{position:relative;z-index:10;width:420px;max-width:92vw;backdrop-filter:blur(40px);-webkit-backdrop-filter:blur(40px);border-radius:24px;padding:40px;transition:all 0.4s cubic-bezier(0.4,0,0.2,1)}
+.dark .auth-card{background:rgba(15,19,30,0.75);border:1px solid rgba(148,163,184,0.08);box-shadow:0 32px 64px rgba(0,0,0,0.4)}
+.light .auth-card{background:rgba(255,255,255,0.75);border:1px solid rgba(15,23,42,0.06);box-shadow:0 32px 64px rgba(0,0,0,0.08)}
+.auth-input{width:100%;padding:14px 16px 14px 44px;border-radius:12px;font-size:14px;transition:all 0.3s;outline:none;font-family:'DM Sans',sans-serif}
+.dark .auth-input{background:rgba(30,35,48,0.8);border:1px solid rgba(148,163,184,0.1);color:#f1f5f9}
+.light .auth-input{background:rgba(241,245,249,0.8);border:1px solid rgba(15,23,42,0.08);color:#0f172a}
+.auth-input:focus{border-color:#14b8a6;box-shadow:0 0 0 3px rgba(20,184,166,0.15)}
+.auth-input::placeholder{opacity:0.4}
+.auth-btn{width:100%;padding:14px;border-radius:12px;font-size:15px;font-weight:600;cursor:pointer;transition:all 0.3s;border:none;font-family:'Space Grotesk',sans-serif}
+.auth-btn-primary{background:linear-gradient(135deg,#14b8a6,#0d9488);color:#fff;box-shadow:0 4px 20px rgba(20,184,166,0.3)}
+.auth-btn-primary:hover{transform:translateY(-1px);box-shadow:0 8px 30px rgba(20,184,166,0.4)}
+.auth-btn-primary:active{transform:translateY(0)}
+
+/* SIDEBAR */
+#sidebar{position:fixed;left:0;top:0;bottom:0;width:var(--sidebar-w);z-index:40;transition:transform 0.35s cubic-bezier(0.4,0,0.2,1);display:flex;flex-direction:column;backdrop-filter:blur(40px);-webkit-backdrop-filter:blur(40px);overflow-y:auto;overflow-x:hidden}
+.dark #sidebar{background:rgba(12,15,22,0.92);border-right:1px solid rgba(148,163,184,0.06)}
+.light #sidebar{background:rgba(255,255,255,0.92);border-right:1px solid rgba(15,23,42,0.05)}
+.sidebar-item{display:flex;align-items:center;gap:12px;padding:10px 16px;margin:2px 12px;border-radius:10px;cursor:pointer;transition:all 0.2s;font-size:14px;font-weight:500;position:relative}
+.sidebar-item:hover{background:rgba(20,184,166,0.08)}
+.sidebar-item.active{background:rgba(20,184,166,0.12);color:#14b8a6}
+.sidebar-item.active::before{content:'';position:absolute;left:0;top:50%;transform:translateY(-50%);width:3px;height:20px;background:#14b8a6;border-radius:0 3px 3px 0}
+.sidebar-item i{width:20px;text-align:center;font-size:16px}
+
+/* TOPBAR */
+#topbar{position:fixed;top:0;left:var(--sidebar-w);right:0;height:var(--topbar-h);z-index:30;display:flex;align-items:center;padding:0 24px;gap:16px;backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);transition:left 0.35s cubic-bezier(0.4,0,0.2,1)}
+.dark #topbar{background:rgba(12,15,22,0.8);border-bottom:1px solid rgba(148,163,184,0.06)}
+.light #topbar{background:rgba(255,255,255,0.8);border-bottom:1px solid rgba(15,23,42,0.05)}
+.search-box{flex:1;max-width:480px;position:relative}
+.search-box input{width:100%;padding:10px 16px 10px 40px;border-radius:10px;font-size:14px;outline:none;transition:all 0.3s;font-family:'DM Sans',sans-serif}
+.dark .search-box input{background:rgba(30,35,48,0.6);border:1px solid rgba(148,163,184,0.08);color:#f1f5f9}
+.light .search-box input{background:rgba(241,245,249,0.8);border:1px solid rgba(15,23,42,0.06);color:#0f172a}
+.search-box input:focus{border-color:#14b8a6;box-shadow:0 0 0 3px rgba(20,184,166,0.1)}
+
+/* CONTENT */
+#content-area{position:fixed;top:var(--topbar-h);left:var(--sidebar-w);right:0;bottom:0;overflow-y:auto;padding:24px;transition:left 0.35s cubic-bezier(0.4,0,0.2,1)}
+
+/* FILE CARDS */
+.file-card{border-radius:14px;overflow:hidden;cursor:pointer;transition:all 0.3s cubic-bezier(0.4,0,0.2,1);position:relative}
+.dark .file-card{background:rgba(30,35,48,0.5);border:1px solid rgba(148,163,184,0.06)}
+.light .file-card{background:rgba(255,255,255,0.7);border:1px solid rgba(15,23,42,0.05)}
+.file-card:hover{transform:translateY(-4px);box-shadow:0 12px 40px rgba(0,0,0,0.15)}
+.file-card:hover .file-actions{opacity:1}
+.file-card .file-preview{height:120px;display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden}
+.file-card .file-preview img{width:100%;height:100%;object-fit:cover}
+.file-card .file-icon{font-size:36px}
+.file-card .file-actions{position:absolute;top:8px;right:8px;opacity:0;transition:opacity 0.2s}
+.file-card .file-actions button{width:30px;height:30px;border-radius:8px;border:none;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:12px;transition:all 0.2s}
+.dark .file-card .file-actions button{background:rgba(15,19,30,0.8);color:#94a3b8;backdrop-filter:blur(10px)}
+.light .file-card .file-actions button{background:rgba(255,255,255,0.9);color:#64748b;backdrop-filter:blur(10px)}
+.file-card .file-actions button:hover{color:#14b8a6}
+.file-card .file-info{padding:12px 14px}
+.file-card .file-name{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.file-card .file-meta{font-size:11px;opacity:0.5;margin-top:4px}
+.file-card.selected{border-color:#14b8a6;box-shadow:0 0 0 2px rgba(20,184,166,0.2)}
+.file-card .fav-star{position:absolute;top:8px;left:8px;color:#f59e0b;font-size:14px;opacity:0;transition:opacity 0.2s}
+.file-card:hover .fav-star,.file-card .fav-star.active{opacity:1}
+
+/* LIST VIEW */
+.file-list-item{display:flex;align-items:center;gap:12px;padding:10px 16px;border-radius:10px;cursor:pointer;transition:all 0.2s}
+.dark .file-list-item{border-bottom:1px solid rgba(148,163,184,0.04)}
+.light .file-list-item{border-bottom:1px solid rgba(15,23,42,0.03)}
+.file-list-item:hover{background:rgba(20,184,166,0.06)}
+.file-list-item .fl-icon{width:40px;height:40px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0}
+.file-list-item .fl-name{flex:1;font-size:14px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.file-list-item .fl-meta{font-size:12px;opacity:0.5;white-space:nowrap}
+
+/* DROP ZONE */
+#drop-overlay{position:fixed;inset:0;z-index:200;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,0.6);backdrop-filter:blur(8px)}
+#drop-overlay.active{display:flex}
+.drop-zone{border:3px dashed #14b8a6;border-radius:24px;padding:60px;text-align:center;max-width:500px;animation:pulse 2s ease-in-out infinite}
+@keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:0.8;transform:scale(1.02)}}
+
+/* MODALS */
+.modal-overlay{position:fixed;inset:0;z-index:150;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,0.5);backdrop-filter:blur(4px);opacity:0;transition:opacity 0.3s}
+.modal-overlay.active{display:flex;opacity:1}
+.modal-content{border-radius:20px;padding:32px;max-width:560px;width:92vw;max-height:85vh;overflow-y:auto;transform:scale(0.95);transition:transform 0.3s cubic-bezier(0.4,0,0.2,1)}
+.modal-overlay.active .modal-content{transform:scale(1)}
+.dark .modal-content{background:rgba(20,24,36,0.95);border:1px solid rgba(148,163,184,0.08);box-shadow:0 32px 64px rgba(0,0,0,0.5)}
+.light .modal-content{background:rgba(255,255,255,0.95);border:1px solid rgba(15,23,42,0.06);box-shadow:0 32px 64px rgba(0,0,0,0.1)}
+
+/* PREVIEW MODAL */
+#preview-modal .modal-content{max-width:90vw;max-height:90vh;padding:0;overflow:hidden}
+.preview-container{display:flex;flex-direction:column;height:80vh}
+.preview-header{display:flex;align-items:center;justify-content:space-between;padding:16px 24px;border-bottom:1px solid rgba(148,163,184,0.08)}
+.preview-body{flex:1;display:flex;align-items:center;justify-content:center;overflow:auto;padding:20px}
+.preview-body img{max-width:100%;max-height:100%;object-fit:contain;border-radius:8px}
+.preview-body video,.preview-body audio{max-width:90%;max-height:90%}
+.preview-body iframe{width:100%;height:100%;border:none;border-radius:8px}
+
+/* TOASTS */
+#toast-container{position:fixed;top:20px;right:20px;z-index:9999;display:flex;flex-direction:column;gap:8px}
+.toast{padding:14px 20px;border-radius:12px;display:flex;align-items:center;gap:10px;font-size:14px;font-weight:500;transform:translateX(120%);transition:transform 0.35s cubic-bezier(0.4,0,0.2,1);min-width:280px;backdrop-filter:blur(20px)}
+.toast.show{transform:translateX(0)}
+.toast-success{background:rgba(16,185,129,0.15);border:1px solid rgba(16,185,129,0.2);color:#10b981}
+.toast-error{background:rgba(239,68,68,0.15);border:1px solid rgba(239,68,68,0.2);color:#ef4444}
+.toast-info{background:rgba(20,184,166,0.15);border:1px solid rgba(20,184,166,0.2);color:#14b8a6}
+.toast-warning{background:rgba(245,158,11,0.15);border:1px solid rgba(245,158,11,0.2);color:#f59e0b}
+
+/* STORAGE BAR */
+.storage-bar{height:8px;border-radius:4px;overflow:hidden}
+.dark .storage-bar{background:rgba(30,35,48,0.8)}
+.light .storage-bar{background:rgba(241,245,249,0.8)}
+.storage-fill{height:100%;border-radius:4px;transition:width 0.5s ease;background:linear-gradient(90deg,#14b8a6,#0d9488)}
+
+/* UPLOAD PROGRESS */
+.upload-item{padding:12px 16px;border-radius:10px;display:flex;align-items:center;gap:12px}
+.dark .upload-item{background:rgba(30,35,48,0.5);border:1px solid rgba(148,163,184,0.06)}
+.light .upload-item{background:rgba(241,245,249,0.5);border:1px solid rgba(15,23,42,0.04)}
+.upload-progress{height:4px;border-radius:2px;overflow:hidden;flex:1}
+.dark .upload-progress{background:rgba(30,35,48,0.8)}
+.light .upload-progress{background:rgba(226,232,240,0.8)}
+.upload-progress-fill{height:100%;border-radius:2px;background:linear-gradient(90deg,#14b8a6,#0d9488);transition:width 0.3s}
+
+/* CONTEXT MENU */
+.context-menu{position:fixed;z-index:160;min-width:200px;border-radius:12px;padding:6px;backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);animation:ctxIn 0.15s ease}
+.dark .context-menu{background:rgba(20,24,36,0.95);border:1px solid rgba(148,163,184,0.08);box-shadow:0 16px 40px rgba(0,0,0,0.4)}
+.light .context-menu{background:rgba(255,255,255,0.95);border:1px solid rgba(15,23,42,0.06);box-shadow:0 16px 40px rgba(0,0,0,0.1)}
+@keyframes ctxIn{from{opacity:0;transform:scale(0.95)}to{opacity:1;transform:scale(1)}}
+.ctx-item{display:flex;align-items:center;gap:10px;padding:9px 14px;border-radius:8px;font-size:13px;cursor:pointer;transition:all 0.15s}
+.ctx-item:hover{background:rgba(20,184,166,0.1);color:#14b8a6}
+.ctx-item i{width:16px;text-align:center;font-size:13px}
+.ctx-sep{height:1px;margin:4px 10px;opacity:0.1}
+
+/* ANIMATIONS */
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+@keyframes slideUp{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:translateY(0)}}
+@keyframes slideInLeft{from{opacity:0;transform:translateX(-20px)}to{opacity:1;transform:translateX(0)}}
+.anim-fade{animation:fadeIn 0.4s ease}
+.anim-slide-up{animation:slideUp 0.5s ease}
+.anim-slide-left{animation:slideInLeft 0.4s ease}
+
+/* RESPONSIVE */
+@media(max-width:768px){
+  #sidebar{transform:translateX(-100%)}
+  #sidebar.open{transform:translateX(0)}
+  #topbar{left:0!important}
+  #content-area{left:0!important}
+  .file-grid{grid-template-columns:repeat(2,1fr)!important}
+}
+@media(max-width:480px){
+  .file-grid{grid-template-columns:1fr!important}
+  .auth-card{padding:28px 20px}
+}
+
+/* MISC */
+.btn{padding:10px 20px;border-radius:10px;font-size:14px;font-weight:600;cursor:pointer;transition:all 0.2s;border:none;font-family:'Space Grotesk',sans-serif;display:inline-flex;align-items:center;gap:8px}
+.btn-primary{background:linear-gradient(135deg,#14b8a6,#0d9488);color:#fff;box-shadow:0 4px 16px rgba(20,184,166,0.25)}
+.btn-primary:hover{transform:translateY(-1px);box-shadow:0 6px 24px rgba(20,184,166,0.35)}
+.btn-ghost{background:transparent;border:1px solid rgba(148,163,184,0.15)}
+.dark .btn-ghost{color:#94a3b8}.light .btn-ghost{color:#64748b}
+.btn-ghost:hover{border-color:#14b8a6;color:#14b8a6}
+.badge{padding:4px 10px;border-radius:6px;font-size:11px;font-weight:600}
+.dark .badge-green{background:rgba(16,185,129,0.12);color:#10b981}
+.light .badge-green{background:rgba(16,185,129,0.1);color:#059669}
+.empty-state{text-align:center;padding:60px 20px;opacity:0.6}
+.tag{display:inline-flex;align-items:center;gap:4px;padding:4px 8px;border-radius:6px;font-size:11px;font-weight:500}
+.dark .tag{background:rgba(30,35,48,0.6);border:1px solid rgba(148,163,184,0.06)}
+.light .tag{background:rgba(241,245,249,0.8);border:1px solid rgba(15,23,42,0.04)}
+.avatar{width:36px;height:36px;border-radius:10px;object-fit:cover;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px}
+.dark .avatar{background:rgba(20,184,166,0.15);color:#14b8a6}
+.light .avatar{background:rgba(20,184,166,0.1);color:#0d9488}
+.skeleton{background:linear-gradient(90deg,rgba(148,163,184,0.05) 25%,rgba(148,163,184,0.1) 50%,rgba(148,163,184,0.05) 75%);background-size:200% 100%;animation:skeleton 1.5s ease-in-out infinite;border-radius:8px}
+@keyframes skeleton{0%{background-position:200% 0}100%{background-position:-200% 0}}
+.sidebar-overlay{position:fixed;inset:0;z-index:35;background:rgba(0,0,0,0.4);display:none}
+@media(max-width:768px){.sidebar-overlay.active{display:block}}
+</style>
+</head>
+<body class="dark font-body">
+
+<!-- TOAST CONTAINER -->
+<div id="toast-container"></div>
+
+<!-- AUTH SCREEN -->
+<div id="auth-screen">
+  <div class="auth-bg">
+    <div class="auth-shape"></div>
+    <div class="auth-shape"></div>
+    <div class="auth-shape"></div>
+  </div>
+  <div class="auth-card" id="auth-card">
+    <!-- LOGIN FORM -->
+    <div id="login-form">
+      <div class="text-center mb-8">
+        <div class="flex items-center justify-center gap-3 mb-4">
+          <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-teal-500 to-teal-700 flex items-center justify-center"><i class="fas fa-cloud text-white text-lg"></i></div>
+          <h1 class="text-2xl font-display font-bold dark:text-white text-gray-900">CloudVault</h1>
+        </div>
+        <p class="text-sm dark:text-slate-400 text-slate-500">Secure cloud storage for all your files</p>
+      </div>
+      <div class="space-y-4">
+        <div class="relative"><i class="fas fa-envelope absolute left-4 top-1/2 -translate-y-1/2 text-sm dark:text-slate-500 text-slate-400"></i><input type="email" id="login-email" class="auth-input" placeholder="Email address"></div>
+        <div class="relative"><i class="fas fa-lock absolute left-4 top-1/2 -translate-y-1/2 text-sm dark:text-slate-500 text-slate-400"></i><input type="password" id="login-password" class="auth-input" placeholder="Password"><button onclick="togglePassVis(this)" class="absolute right-4 top-1/2 -translate-y-1/2 text-sm dark:text-slate-500 text-slate-400 bg-transparent border-none cursor-pointer"><i class="fas fa-eye"></i></button></div>
+        <div class="flex items-center justify-between text-xs"><label class="flex items-center gap-2 dark:text-slate-400 text-slate-500 cursor-pointer"><input type="checkbox" class="accent-teal-500 rounded">Remember me</label><a onclick="showAuth('forgot')" class="text-teal-500 cursor-pointer hover:underline">Forgot password?</a></div>
+        <button onclick="handleLogin()" class="auth-btn auth-btn-primary">Sign In</button>
+        <div class="relative my-6"><div class="absolute inset-0 flex items-center"><div class="w-full border-t dark:border-slate-700/50 border-slate-200"></div></div><div class="relative flex justify-center"><span class="px-3 text-xs dark:bg-[rgba(15,19,30,0.75)] bg-[rgba(255,255,255,0.75)] dark:text-slate-500 text-slate-400 rounded">or continue with</span></div></div>
+        <div class="grid grid-cols-2 gap-3">
+          <button onclick="socialLogin('google')" class="auth-btn dark:bg-[rgba(30,35,48,0.6)] bg-[rgba(241,245,249,0.8)] dark:text-slate-300 text-slate-700 text-sm border dark:border-slate-700/30 border-slate-200"><i class="fab fa-google mr-2"></i>Google</button>
+          <button onclick="socialLogin('github')" class="auth-btn dark:bg-[rgba(30,35,48,0.6)] bg-[rgba(241,245,249,0.8)] dark:text-slate-300 text-slate-700 text-sm border dark:border-slate-700/30 border-slate-200"><i class="fab fa-github mr-2"></i>GitHub</button>
+        </div>
+      </div>
+      <p class="text-center text-sm mt-6 dark:text-slate-400 text-slate-500">Don't have an account? <a onclick="showAuth('register')" class="text-teal-500 cursor-pointer font-semibold hover:underline">Sign Up</a></p>
+    </div>
+
+    <!-- REGISTER FORM -->
+    <div id="register-form" style="display:none">
+      <div class="text-center mb-8">
+        <div class="flex items-center justify-center gap-3 mb-4">
+          <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-teal-500 to-teal-700 flex items-center justify-center"><i class="fas fa-cloud text-white text-lg"></i></div>
+          <h1 class="text-2xl font-display font-bold dark:text-white text-gray-900">CloudVault</h1>
+        </div>
+        <p class="text-sm dark:text-slate-400 text-slate-500">Create your account</p>
+      </div>
+      <div class="space-y-4">
+        <div class="relative"><i class="fas fa-user absolute left-4 top-1/2 -translate-y-1/2 text-sm dark:text-slate-500 text-slate-400"></i><input type="text" id="reg-username" class="auth-input" placeholder="Username"></div>
+        <div class="relative"><i class="fas fa-envelope absolute left-4 top-1/2 -translate-y-1/2 text-sm dark:text-slate-500 text-slate-400"></i><input type="email" id="reg-email" class="auth-input" placeholder="Email address"></div>
+        <div class="relative"><i class="fas fa-lock absolute left-4 top-1/2 -translate-y-1/2 text-sm dark:text-slate-500 text-slate-400"></i><input type="password" id="reg-password" class="auth-input" placeholder="Password"><button onclick="togglePassVis(this)" class="absolute right-4 top-1/2 -translate-y-1/2 text-sm dark:text-slate-500 text-slate-400 bg-transparent border-none cursor-pointer"><i class="fas fa-eye"></i></button></div>
+        <div class="relative"><i class="fas fa-shield-halved absolute left-4 top-1/2 -translate-y-1/2 text-sm dark:text-slate-500 text-slate-400"></i><input type="password" id="reg-confirm" class="auth-input" placeholder="Confirm password"></div>
+        <label class="flex items-start gap-2 dark:text-slate-400 text-slate-500 text-xs cursor-pointer"><input type="checkbox" id="reg-agree" class="accent-teal-500 mt-0.5">I agree to the Terms of Service and Privacy Policy</label>
+        <button onclick="handleRegister()" class="auth-btn auth-btn-primary">Create Account</button>
+      </div>
+      <p class="text-center text-sm mt-6 dark:text-slate-400 text-slate-500">Already have an account? <a onclick="showAuth('login')" class="text-teal-500 cursor-pointer font-semibold hover:underline">Sign In</a></p>
+    </div>
+
+    <!-- FORGOT PASSWORD -->
+    <div id="forgot-form" style="display:none">
+      <div class="text-center mb-8">
+        <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-orange-500 to-orange-600 flex items-center justify-center mx-auto mb-4"><i class="fas fa-key text-white text-xl"></i></div>
+        <h2 class="text-xl font-display font-bold dark:text-white text-gray-900">Reset Password</h2>
+        <p class="text-sm dark:text-slate-400 text-slate-500 mt-2">Enter your email to receive a reset link</p>
+      </div>
+      <div class="space-y-4">
+        <div class="relative"><i class="fas fa-envelope absolute left-4 top-1/2 -translate-y-1/2 text-sm dark:text-slate-500 text-slate-400"></i><input type="email" id="forgot-email" class="auth-input" placeholder="Email address"></div>
+        <button onclick="handleForgot()" class="auth-btn auth-btn-primary">Send Reset Link</button>
+      </div>
+      <p class="text-center text-sm mt-6 dark:text-slate-400 text-slate-500"><a onclick="showAuth('login')" class="text-teal-500 cursor-pointer font-semibold hover:underline"><i class="fas fa-arrow-left mr-1"></i>Back to Sign In</a></p>
+    </div>
+  </div>
+</div>
+
+<!-- MAIN APP -->
+<div id="app-screen" style="display:none">
+  <!-- Sidebar Overlay (mobile) -->
+  <div class="sidebar-overlay" id="sidebar-overlay" onclick="toggleSidebar()"></div>
+
+  <!-- Sidebar -->
+  <aside id="sidebar">
+    <div class="p-5 flex items-center gap-3">
+      <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-teal-500 to-teal-700 flex items-center justify-center flex-shrink-0"><i class="fas fa-cloud text-white"></i></div>
+      <span class="font-display font-bold text-lg dark:text-white text-gray-900">CloudVault</span>
+    </div>
+    <div class="px-3 mb-2">
+      <button onclick="triggerUpload()" class="w-full btn btn-primary justify-center py-3"><i class="fas fa-plus"></i>Upload Files</button>
+    </div>
+    <nav class="flex-1 py-2" id="sidebar-nav"></nav>
+    <div class="p-4 border-t dark:border-slate-700/30 border-slate-200/50" id="sidebar-storage"></div>
+    <div class="p-4 border-t dark:border-slate-700/30 border-slate-200/50" id="sidebar-user"></div>
+  </aside>
+
+  <!-- Topbar -->
+  <header id="topbar">
+    <button onclick="toggleSidebar()" class="md:hidden w-9 h-9 rounded-lg dark:bg-slate-800/50 bg-slate-100 flex items-center justify-center dark:text-slate-400 text-slate-500 border-none cursor-pointer"><i class="fas fa-bars"></i></button>
+    <div class="search-box"><i class="fas fa-search absolute left-3.5 top-1/2 -translate-y-1/2 text-sm dark:text-slate-500 text-slate-400"></i><input type="text" id="search-input" placeholder="Search files and folders..." oninput="handleSearch(this.value)"></div>
+    <div class="flex items-center gap-2">
+      <button onclick="toggleView()" class="w-9 h-9 rounded-lg dark:bg-slate-800/30 bg-slate-100 flex items-center justify-center dark:text-slate-400 text-slate-500 border-none cursor-pointer hover:text-teal-500 transition-colors" id="view-toggle-btn" title="Toggle view"><i class="fas fa-th"></i></button>
+      <button onclick="toggleTheme()" class="w-9 h-9 rounded-lg dark:bg-slate-800/30 bg-slate-100 flex items-center justify-center dark:text-slate-400 text-slate-500 border-none cursor-pointer hover:text-teal-500 transition-colors" id="theme-btn" title="Toggle theme"><i class="fas fa-moon"></i></button>
+      <div class="relative">
+        <button onclick="toggleNotif()" class="w-9 h-9 rounded-lg dark:bg-slate-800/30 bg-slate-100 flex items-center justify-center dark:text-slate-400 text-slate-500 border-none cursor-pointer hover:text-teal-500 transition-colors relative"><i class="fas fa-bell"></i><span class="absolute -top-0.5 -right-0.5 w-4 h-4 bg-red-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center" id="notif-badge" style="display:none">0</span></button>
+        <div id="notif-dropdown" class="absolute right-0 top-12 w-80 rounded-xl p-4 dark:bg-[rgba(20,24,36,0.95)] bg-white dark:border-slate-700/30 border-slate-200 border shadow-2xl" style="display:none;z-index:60">
+          <h4 class="font-display font-semibold text-sm dark:text-white text-gray-900 mb-3">Notifications</h4>
+          <div id="notif-list" class="space-y-2 max-h-60 overflow-y-auto"></div>
+        </div>
+      </div>
+      <div class="w-px h-6 dark:bg-slate-700/30 bg-slate-200 mx-1"></div>
+      <button onclick="navigateTo('profile')" class="flex items-center gap-2 cursor-pointer bg-transparent border-none" id="topbar-user-btn"></button>
+    </div>
+  </header>
+
+  <!-- Content Area -->
+  <div id="content-area"></div>
+</div>
+
+<!-- DROP OVERLAY -->
+<div id="drop-overlay"><div class="drop-zone text-center"><i class="fas fa-cloud-arrow-up text-5xl text-teal-400 mb-4"></i><h3 class="font-display text-xl font-bold text-white mb-2">Drop files to upload</h3><p class="text-slate-400 text-sm">Files will be uploaded to the current folder</p></div></div>
+
+<!-- FILE INPUT (hidden) -->
+<input type="file" id="file-input" multiple style="display:none" onchange="handleFileSelect(this.files)">
+
+<!-- CONTEXT MENU -->
+<div id="context-menu" class="context-menu" style="display:none"></div>
+
+<!-- MODAL: PREVIEW -->
+<div class="modal-overlay" id="preview-modal"><div class="modal-content"><div class="preview-container"><div class="preview-header"><div class="flex items-center gap-3"><i class="fas fa-file dark:text-slate-400 text-slate-500"></i><span class="font-display font-semibold dark:text-white text-gray-900 text-sm" id="preview-title"></span></div><div class="flex items-center gap-2"><button onclick="downloadCurrentPreview()" class="btn btn-ghost text-xs py-1.5 px-3"><i class="fas fa-download"></i>Download</button><button onclick="closeModal('preview-modal')" class="w-8 h-8 rounded-lg dark:bg-slate-800/50 bg-slate-100 flex items-center justify-center dark:text-slate-400 text-slate-500 border-none cursor-pointer"><i class="fas fa-xmark"></i></button></div></div><div class="preview-body" id="preview-body"></div></div></div></div>
+
+<!-- MODAL: SHARE -->
+<div class="modal-overlay" id="share-modal"><div class="modal-content"><h3 class="font-display font-bold text-lg dark:text-white text-gray-900 mb-6"><i class="fas fa-share-nodes text-teal-500 mr-2"></i>Share File</h3><div id="share-content"></div></div></div>
+
+<!-- MODAL: RENAME -->
+<div class="modal-overlay" id="rename-modal"><div class="modal-content"><h3 class="font-display font-bold text-lg dark:text-white text-gray-900 mb-4"><i class="fas fa-pen text-teal-500 mr-2"></i>Rename</h3><input type="text" id="rename-input" class="auth-input pl-4 mb-4" placeholder="New name"><div class="flex justify-end gap-3"><button onclick="closeModal('rename-modal')" class="btn btn-ghost">Cancel</button><button onclick="confirmRename()" class="btn btn-primary">Rename</button></div></div></div>
+
+<!-- MODAL: NEW FOLDER -->
+<div class="modal-overlay" id="folder-modal"><div class="modal-content"><h3 class="font-display font-bold text-lg dark:text-white text-gray-900 mb-4"><i class="fas fa-folder-plus text-teal-500 mr-2"></i>New Folder</h3><input type="text" id="folder-input" class="auth-input pl-4 mb-4" placeholder="Folder name"><div class="flex justify-end gap-3"><button onclick="closeModal('folder-modal')" class="btn btn-ghost">Cancel</button><button onclick="confirmNewFolder()" class="btn btn-primary">Create</button></div></div></div>
+
+<!-- MODAL: MOVE -->
+<div class="modal-overlay" id="move-modal"><div class="modal-content"><h3 class="font-display font-bold text-lg dark:text-white text-gray-900 mb-4" id="move-title"><i class="fas fa-arrows-up-down-left-right text-teal-500 mr-2"></i>Move To</h3><div id="move-folder-list" class="space-y-1 max-h-60 overflow-y-auto mb-4"></div><div class="flex justify-end gap-3"><button onclick="closeModal('move-modal')" class="btn btn-ghost">Cancel</button><button onclick="confirmMove()" class="btn btn-primary" id="move-confirm-btn">Move Here</button></div></div></div>
+
+<!-- MODAL: IMAGE (avatar upload) -->
+<div class="modal-overlay" id="avatar-modal"><div class="modal-content"><h3 class="font-display font-bold text-lg dark:text-white text-gray-900 mb-4">Change Avatar</h3><div class="text-center mb-4"><div class="w-24 h-24 rounded-2xl mx-auto mb-4 overflow-hidden dark:bg-slate-800 bg-slate-100 flex items-center justify-center" id="avatar-preview-container"><i class="fas fa-user text-3xl dark:text-slate-600 text-slate-300"></i></div><input type="file" id="avatar-input" accept="image/*" style="display:none" onchange="handleAvatarSelect(this.files[0])"><button onclick="document.getElementById('avatar-input').click()" class="btn btn-ghost text-sm">Choose Image</button></div><div class="flex justify-end gap-3"><button onclick="closeModal('avatar-modal')" class="btn btn-ghost">Cancel</button><button onclick="confirmAvatar()" class="btn btn-primary">Save</button></div></div></div>
+
+<script>
+/* =================================================================
+   CloudVault — To'liq Cloud Storage Platformasi
+   Barcha ma'lumotlar localStorage va IndexedDB'da saqlanadi
+   ================================================================= */
+
+// ===================== UTILITIES =====================
+const uid = () => crypto.randomUUID ? crypto.randomUUID() : 'x'+Date.now()+'_'+Math.random().toString(36).slice(2,10);
+const formatSize = (b) => { if(!b||b===0) return '0 B'; const u=['B','KB','MB','GB']; let i=0; while(b>=1024&&i<3){b/=1024;i++} return b.toFixed(i?1:0)+' '+u[i] };
+const formatDate = (ts) => { if(!ts) return ''; const d=new Date(ts); const now=new Date(); const diff=now-d; if(diff<60000) return 'Just now'; if(diff<3600000) return Math.floor(diff/60000)+'m ago'; if(diff<86400000) return Math.floor(diff/3600000)+'h ago'; if(diff<604800000) return Math.floor(diff/86400000)+'d ago'; return d.toLocaleDateString('en-US',{month:'short',day:'numeric',year:d.getFullYear()!==now.getFullYear()?'numeric':undefined}) };
+const getFileExt = (name) => { const p=name.split('.'); return p.length>1?p.pop().toLowerCase():'' };
+const getFileCategory = (type='',name='') => { const ext=getFileExt(name); if(type.startsWith('image/')||['jpg','jpeg','png','gif','webp','svg','bmp','ico'].includes(ext)) return 'image'; if(type.startsWith('video/')||['mp4','webm','avi','mov','mkv','flv'].includes(ext)) return 'video'; if(type.startsWith('audio/')||['mp3','wav','ogg','flac','aac','m4a'].includes(ext)) return 'audio'; if(type==='application/pdf'||ext==='pdf') return 'pdf'; if(['doc','docx'].includes(ext)||type.includes('word')) return 'word'; if(['ppt','pptx'].includes(ext)||type.includes('presentation')) return 'ppt'; if(['xls','xlsx'].includes(ext)||type.includes('spreadsheet')) return 'excel'; if(['zip','rar','7z','tar','gz'].includes(ext)||type.includes('zip')||type.includes('compressed')) return 'archive'; return 'other' };
+const getFileIcon = (cat) => ({image:'fa-image',video:'fa-video',audio:'fa-music',pdf:'fa-file-pdf',word:'fa-file-word',ppt:'fa-file-powerpoint',excel:'fa-file-excel',archive:'fa-file-zipper',other:'fa-file'}[cat]||'fa-file');
+const getFileColor = (cat) => ({image:'#10b981',video:'#ef4444',audio:'#8b5cf6',pdf:'#ef4444',word:'#3b82f6',ppt:'#f97316',excel:'#22c55e',archive:'#f59e0b',other:'#6b7280'}[cat]||'#6b7280');
+const simpleHash = (s) => { let h=0; for(let i=0;i<s.length;i++){h=((h<<5)-h)+s.charCodeAt(i);h|=0} return 'h'+Math.abs(h).toString(36) };
+
+// ===================== INDEXED DB =====================
+const IDB = {
+  db: null,
+  async init() {
+    return new Promise((res, rej) => {
+      const req = indexedDB.open('CloudVaultDB', 1);
+      req.onupgradeneeded = (e) => { const db=e.target.result; if(!db.objectStoreNames.contains('blobs')) db.createObjectStore('blobs',{keyPath:'id'}) };
+      req.onsuccess = (e) => { this.db=e.target.result; res() };
+      req.onerror = (e) => rej(e)
+    })
+  },
+  async saveBlob(id, blob) {
+    return new Promise((res, rej) => { const tx=this.db.transaction('blobs','readwrite'); tx.objectStore('blobs').put({id,blob}); tx.oncomplete=()=>res(); tx.onerror=(e)=>rej(e) })
+  },
+  async getBlob(id) {
+    return new Promise((res, rej) => { const tx=this.db.transaction('blobs','readonly'); const r=tx.objectStore('blobs').get(id); r.onsuccess=()=>res(r.result?.blob||null); r.onerror=(e)=>rej(e) })
+  },
+  async deleteBlob(id) {
+    return new Promise((res, rej) => { const tx=this.db.transaction('blobs','readwrite'); tx.objectStore('blobs').delete(id); tx.oncomplete=()=>res(); tx.onerror=(e)=>rej(e) })
+  }
+};
+
+// ===================== LOCAL STORAGE HELPERS =====================
+const LS = {
+  get(k, def=null) { try{const v=localStorage.getItem('cv_'+k);return v?JSON.parse(v):def}catch{return def} },
+  set(k, v) { localStorage.setItem('cv_'+k, JSON.stringify(v)) },
+  remove(k) { localStorage.removeItem('cv_'+k) }
+};
+
+// ===================== APP STATE =====================
+let S = {
+  user: null,
+  view: 'files',       // files, recent, favorites, shared, trash, profile, admin
+  folder: 'root',
+  viewMode: 'grid',    // grid | list
+  theme: 'dark',
+  search: '',
+  selected: new Set(),
+  renameId: null,
+  moveIds: [],
+  moveMode: 'move',    // move | copy
+  moveTarget: 'root',
+  previewFile: null,
+  shareFile: null,
+  notifOpen: false,
+  uploads: [],         // active uploads
+};
+
+// ===================== AUTH FUNCTIONS =====================
+function getUsers() { return LS.get('users', []) }
+function saveUsers(users) { LS.set('users', users) }
+function getSessions() { return LS.get('sessions', []) }
+
+function handleRegister() {
+  const username = document.getElementById('reg-username').value.trim();
+  const email = document.getElementById('reg-email').value.trim().toLowerCase();
+  const password = document.getElementById('reg-password').value;
+  const confirm = document.getElementById('reg-confirm').value;
+  const agree = document.getElementById('reg-agree').checked;
+
+  if(!username||!email||!password) return toast('Please fill in all fields','error');
+  if(username.length<3) return toast('Username must be at least 3 characters','error');
+  if(!email.includes('@')) return toast('Invalid email address','error');
+  if(password.length<6) return toast('Password must be at least 6 characters','error');
+  if(password!==confirm) return toast('Passwords do not match','error');
+  if(!agree) return toast('Please agree to the Terms of Service','error');
+
+  const users = getUsers();
+  if(users.find(u=>u.email===email)) return toast('Email already registered','error');
+  if(users.find(u=>u.username.toLowerCase()===username.toLowerCase())) return toast('Username already taken','error');
+
+  const user = {
+    id: uid(), username, email,
+    password: simpleHash(password),
+    avatar: null,
+    role: users.length===0 ? 'admin' : 'user',
+    storageLimit: 1073741824, // 1GB
+    createdAt: Date.now(),
+    emailVerified: true // demo uchun auto verify
+  };
+  users.push(user);
+  saveUsers(users);
+  initUserStorage(user.id);
+  S.user = user;
+  LS.set('currentUserId', user.id);
+  addActivity(user.id, 'Account created');
+  toast('Account created successfully!','success');
+  showApp();
+}
+
+function handleLogin() {
+  const email = document.getElementById('login-email').value.trim().toLowerCase();
+  const password = document.getElementById('login-password').value;
+  if(!email||!password) return toast('Please enter email and password','error');
+
+  const users = getUsers();
+  const user = users.find(u=>u.email===email && u.password===simpleHash(password));
+  if(!user) return toast('Invalid email or password','error');
+
+  S.user = user;
+  LS.set('currentUserId', user.id);
+  addActivity(user.id, 'Logged in');
+  toast('Welcome back, '+user.username+'!','success');
+  showApp();
+}
+
+function handleForgot() {
+  const email = document.getElementById('forgot-email').value.trim().toLowerCase();
+  if(!email) return toast('Please enter your email','error');
+  const users = getUsers();
+  if(!users.find(u=>u.email===email)) return toast('Email not found','error');
+  toast('Password reset link sent to your email','success');
+  setTimeout(()=>showAuth('login'),2000);
+}
+
+function socialLogin(provider) {
+  // Demo - avtomatik login
+  const users = getUsers();
+  let user = users.find(u=>u.email===provider+'@demo.com');
+  if(!user) {
+    user = { id:uid(), username:provider+'User', email:provider+'@demo.com', password:simpleHash('demo123'), avatar:null, role:users.length===0?'admin':'user', storageLimit:1073741824, createdAt:Date.now(), emailVerified:true };
+    users.push(user); saveUsers(users); initUserStorage(user.id);
+  }
+  S.user = user; LS.set('currentUserId',user.id);
+  toast('Signed in with '+provider.charAt(0).toUpperCase()+provider.slice(1),'success');
+  showApp();
+}
+
+function logout() {
+  if(S.user) addActivity(S.user.id, 'Logged out');
+  S.user = null;
+  LS.remove('currentUserId');
+  document.getElementById('app-screen').style.display = 'none';
+  document.getElementById('auth-screen').style.display = 'flex';
+  document.getElementById('login-email').value = '';
+  document.getElementById('login-password').value = '';
+  showAuth('login');
+}
+
+// ===================== USER STORAGE INIT =====================
+function initUserStorage(userId) {
+  if(!LS.get('files_'+userId)) LS.set('files_'+userId, []);
+  if(!LS.get('folders_'+userId)) LS.set('folders_'+userId, [{id:'root',name:'My Files',parentId:null,createdAt:Date.now()}]);
+  if(!LS.get('activity_'+userId)) LS.set('activity_'+userId, []);
+  if(!LS.get('trash_'+userId)) LS.set('trash_'+userId, []);
+  if(!LS.get('notifications_'+userId)) LS.set('notifications_'+userId, []);
+}
+
+// ===================== FILE OPERATIONS =====================
+function getFiles() { return S.user ? LS.get('files_'+S.user.id, []) : [] }
+function saveFiles(files) { if(S.user) LS.set('files_'+S.user.id, files) }
+function getFolders() { return S.user ? LS.get('folders_'+S.user.id, []) : [] }
+function saveFolders(folders) { if(S.user) LS.set('folders_'+S.user.id, folders) }
+function getTrash() { return S.user ? LS.get('trash_'+S.user.id, []) : [] }
+function saveTrash(trash) { if(S.user) LS.set('trash_'+S.user.id, trash) }
+
+function triggerUpload() { document.getElementById('file-input').click() }
+
+async function handleFileSelect(fileList) {
+  if(!fileList||!fileList.length) return;
+  const files = getFiles();
+  const uploads = [];
+
+  for(const file of fileList) {
+    const fileId = uid();
+    const cat = getFileCategory(file.type, file.name);
+    const fileObj = {
+      id: fileId, name: file.name, type: file.type, size: file.size,
+      category: cat, folderId: S.folder, favorite: false,
+      shared: false, shareLink: null, sharePassword: null, shareExpiry: null, sharePublic: false,
+      createdAt: Date.now(), updatedAt: Date.now()
+    };
+    files.push(fileObj);
+    uploads.push({ id:fileId, name:file.name, size:file.size, progress:0 });
+
+    // Faylni IndexedDB'ga yozish
+    const reader = new FileReader();
+    reader.onload = async (e) => {
+      const blob = new Blob([e.target.result], {type:file.type});
+      await IDB.saveBlob(fileId, blob);
+      // Progress ni yangilash
+      const upIdx = S.uploads.findIndex(u=>u.id===fileId);
+      if(upIdx>=0) S.uploads[upIdx].progress = 100;
+      renderContent();
+    };
+    reader.onprogress = (e) => {
+      if(e.lengthComputable) {
+        const prog = Math.round((e.loaded/e.total)*100);
+        const upIdx = S.uploads.findIndex(u=>u.id===fileId);
+        if(upIdx>=0) S.uploads[upIdx].progress = prog;
+        renderContent();
+      }
+    };
+    reader.readAsArrayBuffer(file);
+  }
+
+  S.uploads.push(...uploads);
+  saveFiles(files);
+  addActivity(S.user.id, `Uploaded ${fileList.length} file(s)`);
+  addNotification(S.user.id, `${fileList.length} file(s) uploaded successfully`);
+  renderContent();
+  renderSidebar();
+  document.getElementById('file-input').value = '';
+}
+
+async function deleteFile(fileId, permanent=false) {
+  if(permanent) {
+    await IDB.deleteBlob(fileId);
+    const files = getFiles().filter(f=>f.id!==fileId);
+    saveFiles(files);
+    toast('File permanently deleted','success');
+  } else {
+    const files = getFiles();
+    const idx = files.findIndex(f=>f.id===fileId);
+    if(idx<0) return;
+    const file = files.splice(idx,1)[0];
+    saveFiles(files);
+    const trash = getTrash();
+    trash.push({...file, trashedAt:Date.now()});
+    saveTrash(trash);
+    await IDB.deleteBlob(fileId); // IndexedDB'dan o'chirib, trash'ga faqat meta saqlaymiz
+    addActivity(S.user.id, `Moved "${file.name}" to trash`);
+    toast('File moved to trash','success');
+  }
+  renderContent(); renderSidebar();
+}
+
+async function restoreFile(fileId) {
+  const trash = getTrash();
+  const idx = trash.findIndex(f=>f.id===fileId);
+  if(idx<0) return;
+  const file = trash.splice(idx,1)[0];
+  saveTrash(trash);
+  delete file.trashedAt;
+  const files = getFiles();
+  files.push(file);
+  saveFiles(files);
+  addActivity(S.user.id, `Restored "${file.name}"`);
+  toast('File restored','success');
+  renderContent(); renderSidebar();
+}
+
+function renameFile(fileId, newName) {
+  const files = getFiles();
+  const f = files.find(f=>f.id===fileId);
+  if(!f) return;
+  const old = f.name;
+  f.name = newName;
+  f.updatedAt = Date.now();
+  saveFiles(files);
+  addActivity(S.user.id, `Renamed "${old}" to "${newName}"`);
+  toast('File renamed','success');
+  renderContent();
+}
+
+function toggleFavorite(fileId) {
+  const files = getFiles();
+  const f = files.find(f=>f.id===fileId);
+  if(!f) return;
+  f.favorite = !f.favorite;
+  f.updatedAt = Date.now();
+  saveFiles(files);
+  toast(f.favorite?'Added to favorites':'Removed from favorites','success');
+  renderContent();
+}
+
+function moveFiles(fileIds, targetFolderId, mode='move') {
+  const files = getFiles();
+  fileIds.forEach(fid => {
+    const f = files.find(x=>x.id===fid);
+    if(!f) return;
+    if(mode==='copy') {
+      const copy = {...f, id:uid(), name:f.name+' (copy)', folderId:targetFolderId, createdAt:Date.now(), updatedAt:Date.now(), favorite:false, shared:false, shareLink:null};
+      files.push(copy);
+      // Blob ni ham nusxalash
+      IDB.getBlob(fid).then(blob => { if(blob) IDB.saveBlob(copy.id, blob) });
+    } else {
+      f.folderId = targetFolderId;
+      f.updatedAt = Date.now();
+    }
+  });
+  saveFiles(files);
+  toast(mode==='copy'?'Files copied':'Files moved','success');
+  renderContent();
+}
+
+async function downloadFile(fileId) {
+  const files = getFiles();
+  const f = files.find(x=>x.id===fileId);
+  if(!f) return;
+  const blob = await IDB.getBlob(fileId);
+  if(!blob) return toast('File data not found','error');
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = f.name; a.click();
+  URL.revokeObjectURL(url);
+  addActivity(S.user.id, `Downloaded "${f.name}"`);
+}
+
+// ===================== FOLDER OPERATIONS =====================
+function createFolder(name) {
+  const folders = getFolders();
+  const folder = { id:uid(), name, parentId:S.folder, createdAt:Date.now() };
+  folders.push(folder);
+  saveFolders(folders);
+  addActivity(S.user.id, `Created folder "${name}"`);
+  toast('Folder created','success');
+  renderContent();
+}
+
+function navigateToFolder(folderId) {
+  S.folder = folderId;
+  S.selected.clear();
+  renderContent();
+  updateBreadcrumb();
+}
+
+function getFolderPath(folderId) {
+  const folders = getFolders();
+  const path = [];
+  let cur = folderId;
+  while(cur && cur!=='root') {
+    const f = folders.find(x=>x.id===cur);
+    if(!f) break;
+    path.unshift(f);
+    cur = f.parentId;
+  }
+  return path;
+}
+
+function getSubFolders(parentId) {
+  return getFolders().filter(f=>f.parentId===parentId && f.id!=='root');
+}
+
+// ===================== SHARING =====================
+function shareFile(fileId, options={}) {
+  const files = getFiles();
+  const f = files.find(x=>x.id===fileId);
+  if(!f) return;
+  f.shared = true;
+  f.shareLink = uid().slice(0,10);
+  f.sharePublic = options.public!==false;
+  f.sharePassword = options.password || null;
+  f.shareExpiry = options.expiry || null;
+  f.updatedAt = Date.now();
+  saveFiles(files);
+  addActivity(S.user.id, `Shared "${f.name}"`);
+  toast('Share link created','success');
+}
+
+// ===================== ACTIVITY & NOTIFICATIONS =====================
+function addActivity(userId, action) {
+  const act = LS.get('activity_'+userId,[]);
+  act.unshift({id:uid(), action, timestamp:Date.now()});
+  if(act.length>100) act.length=100;
+  LS.set('activity_'+userId, act);
+}
+
+function addNotification(userId, message) {
+  const notifs = LS.get('notifications_'+userId,[]);
+  notifs.unshift({id:uid(), message, read:false, timestamp:Date.now()});
+  if(notifs.length>50) notifs.length=50;
+  LS.set('notifications_'+userId, notifs);
+  updateNotifBadge();
+}
+
+function getNotifications() { return S.user ? LS.get('notifications_'+S.user.id,[]) : [] }
+function getActivity() { return S.user ? LS.get('activity_'+S.user.id,[]) : [] }
+
+function updateNotifBadge() {
+  const notifs = getNotifications();
+  const unread = notifs.filter(n=>!n.read).length;
+  const badge = document.getElementById('notif-badge');
+  if(unread>0) { badge.style.display='flex'; badge.textContent=unread>9?'9+':unread; }
+  else badge.style.display='none';
+}
+
+// ===================== STORAGE STATS =====================
+function getStorageUsed() {
+  const files = getFiles();
+  return files.reduce((sum,f)=>sum+(f.size||0),0);
+}
+
+function getStorageStats() {
+  const files = getFiles();
+  const total = files.reduce((s,f)=>s+(f.size||0),0);
+  const byCategory = {};
+  files.forEach(f=>{ byCategory[f.category]=(byCategory[f.category]||0)+(f.size||0) });
+  return { total, limit: S.user?.storageLimit||0, count:files.length, byCategory };
+}
+
+// ===================== UI RENDERING =====================
+function showApp() {
+  document.getElementById('auth-screen').style.display = 'none';
+  document.getElementById('app-screen').style.display = 'block';
+  renderSidebar();
+  renderContent();
+  updateBreadcrumb();
+  updateNotifBadge();
+  updateTopbarUser();
+}
+
+function showAuth(form) {
+  document.getElementById('login-form').style.display = form==='login'?'block':'none';
+  document.getElementById('register-form').style.display = form==='register'?'block':'none';
+  document.getElementById('forgot-form').style.display = form==='forgot'?'block':'none';
+}
+
+function togglePassVis(btn) {
+  const input = btn.parentElement.querySelector('input');
+  const icon = btn.querySelector('i');
+  if(input.type==='password'){input.type='text';icon.className='fas fa-eye-slash'}
+  else{input.type='password';icon.className='fas fa-eye'}
+}
+
+function toggleTheme() {
+  S.theme = S.theme==='dark'?'light':'dark';
+  document.documentElement.className = S.theme;
+  document.body.className = S.theme+' font-body';
+  document.getElementById('theme-btn').querySelector('i').className = S.theme==='dark'?'fas fa-moon':'fas fa-sun';
+  LS.set('theme', S.theme);
+}
+
+function toggleView() {
+  S.viewMode = S.viewMode==='grid'?'list':'grid';
+  document.getElementById('view-toggle-btn').querySelector('i').className = S.viewMode==='grid'?'fas fa-th':'fas fa-list';
+  LS.set('viewMode', S.viewMode);
+  renderContent();
+}
+
+function toggleSidebar() {
+  const sb = document.getElementById('sidebar');
+  const ov = document.getElementById('sidebar-overlay');
+  sb.classList.toggle('open');
+  ov.classList.toggle('active');
+}
+
+function toggleNotif() {
+  S.notifOpen = !S.notifOpen;
+  const dd = document.getElementById('notif-dropdown');
+  dd.style.display = S.notifOpen?'block':'none';
+  if(S.notifOpen) renderNotifList();
+}
+
+function renderNotifList() {
+  const notifs = getNotifications();
+  const el = document.getElementById('notif-list');
+  if(!notifs.length) { el.innerHTML='<p class="text-sm dark:text-slate-500 text-slate-400 text-center py-4">No notifications</p>'; return }
+  // Belgilash o'qilgan sifatida
+  notifs.forEach(n=>n.read=true);
+  LS.set('notifications_'+S.user.id, notifs);
+  setTimeout(updateNotifBadge,500);
+
+  el.innerHTML = notifs.slice(0,15).map(n=>`
+    <div class="flex items-start gap-3 p-2.5 rounded-lg dark:hover:bg-slate-800/30 hover:bg-slate-50 transition-colors">
+      <div class="w-8 h-8 rounded-lg bg-teal-500/10 flex items-center justify-center flex-shrink-0"><i class="fas fa-bell text-teal-500 text-xs"></i></div>
+      <div class="flex-1 min-w-0"><p class="text-xs dark:text-slate-300 text-slate-600">${n.message}</p><p class="text-[10px] dark:text-slate-500 text-slate-400 mt-0.5">${formatDate(n.timestamp)}</p></div>
+    </div>
+  `).join('');
+}
+
+function updateTopbarUser() {
+  const btn = document.getElementById('topbar-user-btn');
+  if(!S.user) return;
+  const initial = S.user.username.charAt(0).toUpperCase();
+  btn.innerHTML = S.user.avatar
+    ? `<img src="${S.user.avatar}" class="w-8 h-8 rounded-lg object-cover">`
+    : `<div class="avatar w-8 h-8 text-xs">${initial}</div><span class="text-sm font-medium dark:text-slate-300 text-slate-600 hidden sm:inline">${S.user.username}</span>`;
+}
+
+function updateBreadcrumb() {
+  // Breadcrumb content area ichida render qilinadi
+}
+
+function renderSidebar() {
+  if(!S.user) return;
+  const nav = document.getElementById('sidebar-nav');
+  const items = [
+    {id:'files', icon:'fa-folder', label:'My Files'},
+    {id:'recent', icon:'fa-clock-rotate-left', label:'Recent'},
+    {id:'favorites', icon:'fa-star', label:'Favorites'},
+    {id:'shared', icon:'fa-share-nodes', label:'Shared'},
+    {id:'trash', icon:'fa-trash-can', label:'Trash'},
+    {id:'profile', icon:'fa-user', label:'Profile'},
+  ];
+  if(S.user.role==='admin') items.push({id:'admin', icon:'fa-shield-halved', label:'Admin Panel'});
+
+  nav.innerHTML = items.map(it=>`
+    <div class="sidebar-item ${S.view===it.id?'active':''}" onclick="navigateTo('${it.id}')">
+      <i class="fas ${it.icon}"></i><span>${it.label}</span>
+    </div>
+  `).join('');
+
+  // Storage
+  const stats = getStorageStats();
+  const pct = stats.limit?Math.min((stats.total/stats.limit)*100,100):0;
+  document.getElementById('sidebar-storage').innerHTML = `
+    <div class="flex items-center justify-between mb-2">
+      <span class="text-xs font-medium dark:text-slate-400 text-slate-500">Storage</span>
+      <span class="text-xs dark:text-slate-500 text-slate-400">${formatSize(stats.total)} / ${formatSize(stats.limit)}</span>
+    </div>
+    <div class="storage-bar"><div class="storage-fill" style="width:${pct}%"></div></div>
+    <p class="text-[10px] dark:text-slate-500 text-slate-400 mt-1.5">${stats.count} files stored</p>
+  `;
+
+  // User
+  const initial = S.user.username.charAt(0).toUpperCase();
+  document.getElementById('sidebar-user').innerHTML = `
+    <div class="flex items-center gap-3">
+      ${S.user.avatar?`<img src="${S.user.avatar}" class="w-9 h-9 rounded-lg object-cover">`:`<div class="avatar">${initial}</div>`}
+      <div class="flex-1 min-w-0"><p class="text-sm font-semibold dark:text-white text-gray-900 truncate">${S.user.username}</p><p class="text-[11px] dark:text-slate-500 text-slate-400 truncate">${S.user.email}</p></div>
+      <button onclick="logout()" class="w-8 h-8 rounded-lg dark:hover:bg-slate-800/50 hover:bg-slate-100 flex items-center justify-center dark:text-slate-500 text-slate-400 border-none cursor-pointer transition-colors" title="Logout"><i class="fas fa-right-from-bracket text-sm"></i></button>
+    </div>
+  `;
+}
+
+function navigateTo(view) {
+  S.view = view;
+  S.selected.clear();
+  S.search = '';
+  document.getElementById('search-input').value = '';
+  if(view==='files') S.folder='root';
+  renderSidebar();
+  renderContent();
+  // Mobilada sidebar'ni yopish
+  const sb = document.getElementById('sidebar');
+  const ov = document.getElementById('sidebar-overlay');
+  sb.classList.remove('open');
+  ov.classList.remove('active');
+}
+
+function handleSearch(q) {
+  S.search = q.toLowerCase();
+  renderContent();
+}
+
+function getFilteredFiles() {
+  let files = getFiles();
+  const folders = getFolders();
+
+  switch(S.view) {
+    case 'files':
+      files = files.filter(f=>f.folderId===S.folder);
+      break;
+    case 'recent':
+      files = files.sort((a,b)=>b.updatedAt-a.updatedAt).slice(0,30);
+      break;
+    case 'favorites':
+      files = files.filter(f=>f.favorite);
+      break;
+    case 'shared':
+      files = files.filter(f=>f.shared);
+      break;
+    case 'trash':
+      return getTrash();
+    default:
+      files = files;
+  }
+
+  if(S.search) {
+    files = files.filter(f=>f.name.toLowerCase().includes(S.search));
+  }
+
+  return files;
+}
+
+function renderContent() {
+  const area = document.getElementById('content-area');
+  if(!S.user) return;
+
+  // Upload progress
+  S.uploads = S.uploads.filter(u=>u.progress<100);
+  const uploadHtml = S.uploads.length ? `
+    <div class="mb-6 space-y-2 anim-slide-up">
+      <h3 class="text-sm font-semibold dark:text-slate-300 text-slate-600 mb-2"><i class="fas fa-cloud-arrow-up text-teal-500 mr-2"></i>Uploading...</h3>
+      ${S.uploads.map(u=>`
+        <div class="upload-item">
+          <i class="fas ${getFileIcon(getFileCategory('',u.name))} text-sm" style="color:${getFileColor(getFileCategory('',u.name))}"></i>
+          <div class="flex-1 min-w-0">
+            <p class="text-xs font-medium dark:text-slate-300 text-slate-600 truncate">${u.name}</p>
+            <div class="upload-progress mt-1"><div class="upload-progress-fill" style="width:${u.progress}%"></div></div>
+          </div>
+          <span class="text-xs dark:text-slate-500 text-slate-400">${u.progress}%</span>
+        </div>
+      `).join('')}
+    </div>
+  ` : '';
+
+  if(S.view==='profile') { area.innerHTML = renderProfile(); return }
+  if(S.view==='admin') { area.innerHTML = renderAdmin(); return }
+  if(S.view==='trash') { area.innerHTML = uploadHtml + renderTrashView(); return }
+
+  const files = getFilteredFiles();
+  const subFolders = S.view==='files' ? getSubFolders(S.folder) : [];
+  const path = S.view==='files' ? getFolderPath(S.folder) : [];
+
+  // Breadcrumb
+  const breadcrumb = S.view==='files' ? `
+    <div class="flex items-center gap-1 text-sm mb-5 flex-wrap">
+      <span class="cursor-pointer dark:text-slate-400 text-slate-500 hover:text-teal-500 transition-colors" onclick="navigateToFolder('root')">My Files</span>
+      ${path.map(p=>`<i class="fas fa-chevron-right text-[10px] dark:text-slate-600 text-slate-300"></i><span class="cursor-pointer dark:text-slate-400 text-slate-500 hover:text-teal-500 transition-colors" onclick="navigateToFolder('${p.id}')">${p.name}</span>`).join('')}
+    </div>
+  ` : '';
+
+  // Toolbar
+  const viewLabels = {files:'My Files',recent:'Recent',favorites:'Favorites',shared:'Shared Files'};
+  const toolbar = `
+    <div class="flex items-center justify-between mb-6 flex-wrap gap-3">
+      <div class="flex items-center gap-3">
+        <h2 class="font-display font-bold text-xl dark:text-white text-gray-900">${viewLabels[S.view]||'Files'}</h2>
+        <span class="tag">${files.length} items</span>
+      </div>
+      <div class="flex items-center gap-2">
+        ${S.view==='files'?`<button onclick="showNewFolderModal()" class="btn btn-ghost text-xs py-2 px-3"><i class="fas fa-folder-plus"></i>New Folder</button>`:''}
+        <button onclick="triggerUpload()" class="btn btn-primary text-xs py-2 px-3"><i class="fas fa-cloud-arrow-up"></i>Upload</button>
+      </div>
+    </div>
+  `;
+
+  // Empty state
+  if(!files.length && !subFolders.length) {
+    area.innerHTML = uploadHtml + toolbar + breadcrumb + `
+      <div class="empty-state anim-fade">
+        <div class="w-20 h-20 rounded-2xl dark:bg-slate-800/50 bg-slate-100 flex items-center justify-center mx-auto mb-4">
+          <i class="fas fa-cloud-arrow-up text-3xl dark:text-slate-600 text-slate-300"></i>
+        </div>
+        <h3 class="font-display font-semibold dark:text-slate-400 text-slate-500 mb-2">No files yet</h3>
+        <p class="text-sm dark:text-slate-500 text-slate-400 mb-4">Upload your first file or drag & drop files here</p>
+        <button onclick="triggerUpload()" class="btn btn-primary text-sm"><i class="fas fa-plus"></i>Upload Files</button>
+      </div>
+    `;
+    return;
+  }
+
+  // Folders
+  const foldersHtml = subFolders.length ? `
+    <div class="mb-6">
+      <h4 class="text-xs font-semibold dark:text-slate-500 text-slate-400 uppercase tracking-wider mb-3">Folders</h4>
+      <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3">
+        ${subFolders.map(f=>`
+          <div class="file-card anim-slide-up" onclick="navigateToFolder('${f.id}')" oncontextmenu="showFolderCtx(event,'${f.id}')">
+            <div class="file-preview dark:bg-teal-500/5 bg-teal-50"><i class="fas fa-folder text-3xl text-teal-500"></i></div>
+            <div class="file-info"><p class="file-name dark:text-white text-gray-900">${f.name}</p><p class="file-meta">${getFiles().filter(x=>x.folderId===f.id).length} files</p></div>
+          </div>
+        `).join('')}
+      </div>
+    </div>
+  ` : '';
+
+  // Files
+  let filesHtml = '';
+  if(S.viewMode==='grid') {
+    filesHtml = `
+      <div class="file-grid grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3">
+        ${files.map((f,i)=>renderFileCard(f,i)).join('')}
+      </div>
+    `;
+  } else {
+    filesHtml = `
+      <div class="space-y-0.5">
+        <div class="flex items-center gap-3 px-4 py-2 text-xs font-semibold dark:text-slate-500 text-slate-400 uppercase tracking-wider">
+          <span class="w-8"></span><span class="flex-1">Name</span><span class="w-20 text-right">Size</span><span class="w-24 text-right hidden sm:block">Modified</span><span class="w-10"></span>
+        </div>
+        ${files.map((f,i)=>renderFileListItem(f,i)).join('')}
+      </div>
+    `;
+  }
+
+  area.innerHTML = uploadHtml + toolbar + breadcrumb + foldersHtml + `
+    ${subFolders.length&&files.length?'<h4 class="text-xs font-semibold dark:text-slate-500 text-slate-400 uppercase tracking-wider mb-3">Files</h4>':''}
+    ${filesHtml}
+  `;
+}
+
+function renderFileCard(f, idx) {
+  const cat = f.category||getFileCategory(f.type,f.name);
+  const color = getFileColor(cat);
+  const icon = getFileIcon(cat);
+  const isImg = cat==='image';
+  const delay = Math.min(idx*30,300);
+
+  return `
+    <div class="file-card anim-slide-up ${S.selected.has(f.id)?'selected':''}" style="animation-delay:${delay}ms"
+      onclick="handleFileClick(event,'${f.id}')" ondblclick="previewFile('${f.id}')" oncontextmenu="showFileCtx(event,'${f.id}')">
+      <div class="fav-star ${f.favorite?'active':''}" onclick="event.stopPropagation();toggleFavorite('${f.id}')"><i class="fas fa-star"></i></div>
+      <div class="file-actions">
+        <button onclick="event.stopPropagation();showShareModal('${f.id}')" title="Share"><i class="fas fa-share-nodes"></i></button>
+        <button onclick="event.stopPropagation();showCtxFor('${f.id}')" title="More"><i class="fas fa-ellipsis-vertical"></i></button>
+      </div>
+      <div class="file-preview ${isImg?'':'dark:bg-opacity-50'}" style="${isImg?'':'background:'+color+'0d'}">
+        ${isImg?`<img data-fileid="${f.id}" class="lazy-thumb" src="" alt="" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'"><div style="display:none;width:100%;height:100%;align-items:center;justify-content:center;background:${color}0d"><i class="fas ${icon} file-icon" style="color:${color}"></i></div>`:`<i class="fas ${icon} file-icon" style="color:${color}"></i>`}
+      </div>
+      <div class="file-info">
+        <p class="file-name dark:text-white text-gray-900" title="${f.name}">${f.name}</p>
+        <p class="file-meta">${formatSize(f.size)} &middot; ${formatDate(f.updatedAt||f.createdAt)}</p>
+      </div>
+    </div>
+  `;
+}
+
+function renderFileListItem(f, idx) {
+  const cat = f.category||getFileCategory(f.type,f.name);
+  const color = getFileColor(cat);
+  const icon = getFileIcon(cat);
+
+  return `
+    <div class="file-list-item ${S.selected.has(f.id)?'bg-teal-500/5':''}" onclick="handleFileClick(event,'${f.id}')" ondblclick="previewFile('${f.id}')" oncontextmenu="showFileCtx(event,'${f.id}')">
+      <div class="fl-icon" style="background:${color}12"><i class="fas ${icon}" style="color:${color}"></i></div>
+      <div class="fl-name dark:text-white text-gray-900">
+        <span class="truncate block">${f.name}</span>
+        ${f.favorite?'<i class="fas fa-star text-amber-400 text-[10px] ml-1"></i>':''}
+        ${f.shared?'<i class="fas fa-share-nodes text-teal-400 text-[10px] ml-1"></i>':''}
+      </div>
+      <div class="fl-meta w-20 text-right">${formatSize(f.size)}</div>
+      <div class="fl-meta w-24 text-right hidden sm:block">${formatDate(f.updatedAt||f.createdAt)}</div>
+      <div class="w-10 flex justify-end">
+        <button onclick="event.stopPropagation();showCtxFor('${f.id}')" class="w-7 h-7 rounded-md dark:hover:bg-slate-800/50 hover:bg-slate-100 flex items-center justify-center dark:text-slate-500 text-slate-400 border-none cursor-pointer"><i class="fas fa-ellipsis-vertical text-xs"></i></button>
+      </div>
+    </div>
+  `;
+}
+
+function renderTrashView() {
+  const trash = getTrash();
+  return `
+    <div class="flex items-center justify-between mb-6">
+      <h2 class="font-display font-bold text-xl dark:text-white text-gray-900">Trash</h2>
+      ${trash.length?`<button onclick="emptyTrash()" class="btn btn-ghost text-xs py-2 px-3 text-red-400 border-red-500/20 hover:border-red-500/40"><i class="fas fa-trash"></i>Empty Trash</button>`:''}
+    </div>
+    ${!trash.length?`
+      <div class="empty-state anim-fade">
+        <div class="w-20 h-20 rounded-2xl dark:bg-slate-800/50 bg-slate-100 flex items-center justify-center mx-auto mb-4"><i class="fas fa-trash-can text-3xl dark:text-slate-600 text-slate-300"></i></div>
+        <h3 class="font-display font-semibold dark:text-slate-400 text-slate-500 mb-2">Trash is empty</h3>
+      </div>
+    `:`
+      <div class="space-y-1">
+        ${trash.map(f=>{
+          const cat=f.category||getFileCategory(f.type,f.name);
+          return `<div class="file-list-item">
+            <div class="fl-icon" style="background:${getFileColor(cat)}12"><i class="fas ${getFileIcon(cat)}" style="color:${getFileColor(cat)}"></i></div>
+            <div class="fl-name dark:text-white text-gray-900">${f.name}</div>
+            <div class="fl-meta">${formatSize(f.size)}</div>
+            <div class="flex gap-1">
+              <button onclick="restoreFile('${f.id}')" class="btn btn-ghost text-xs py-1 px-2"><i class="fas fa-rotate-left"></i></button>
+              <button onclick="deleteFile('${f.id}',true)" class="btn btn-ghost text-xs py-1 px-2 text-red-400"><i class="fas fa-xmark"></i></button>
+            </div>
+          </div>`;
+        }).join('')}
+      </div>
+    `}
+  `;
+}
+
+function emptyTrash() {
+  saveTrash([]);
+  toast('Trash emptied','success');
+  renderContent();
+}
+
+// ===================== PROFILE =====================
+function renderProfile() {
+  const stats = getStorageStats();
+  const activity = getActivity().slice(0,10);
+  const initial = S.user.username.charAt(0).toUpperCase();
+  const cats = Object.entries(stats.byCategory).sort((a,b)=>b[1]-a[1]);
+
+  return `
+    <div class="max-w-4xl mx-auto anim-fade">
+      <h2 class="font-display font-bold text-xl dark:text-white text-gray-900 mb-6">Profile Settings</h2>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+        <!-- Avatar card -->
+        <div class="rounded-2xl p-6 text-center dark:bg-[rgba(30,35,48,0.4)] bg-white/70 dark:border dark:border-slate-700/20 border border-slate-200/50">
+          <div class="w-24 h-24 rounded-2xl mx-auto mb-4 overflow-hidden dark:bg-slate-800 bg-slate-100 flex items-center justify-center cursor-pointer relative group" onclick="openAvatarModal()">
+            ${S.user.avatar?`<img src="${S.user.avatar}" class="w-full h-full object-cover">`:`<span class="text-4xl font-bold dark:text-teal-400 text-teal-600 font-display">${initial}</span>`}
+            <div class="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center rounded-2xl"><i class="fas fa-camera text-white"></i></div>
+          </div>
+          <h3 class="font-display font-bold dark:text-white text-gray-900">${S.user.username}</h3>
+          <p class="text-sm dark:text-slate-400 text-slate-500">${S.user.email}</p>
+          <span class="badge badge-green mt-2">${S.user.role==='admin'?'Admin':'Member'}</span>
+        </div>
+
+        <!-- Storage card -->
+        <div class="md:col-span-2 rounded-2xl p-6 dark:bg-[rgba(30,35,48,0.4)] bg-white/70 dark:border dark:border-slate-700/20 border border-slate-200/50">
+          <h4 class="font-display font-semibold dark:text-white text-gray-900 mb-4">Storage Usage</h4>
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-sm dark:text-slate-300 text-slate-600">${formatSize(stats.total)} used</span>
+            <span class="text-sm dark:text-slate-500 text-slate-400">of ${formatSize(stats.limit)}</span>
+          </div>
+          <div class="storage-bar h-3 rounded-lg mb-4"><div class="storage-fill rounded-lg" style="width:${stats.limit?Math.min(stats.total/stats.limit*100,100):0}%"></div></div>
+          <div class="grid grid-cols-2 gap-3">
+            ${cats.map(([cat,size])=>`
+              <div class="flex items-center gap-2">
+                <div class="w-3 h-3 rounded-sm" style="background:${getFileColor(cat)}"></div>
+                <span class="text-xs dark:text-slate-400 text-slate-500 capitalize">${cat}</span>
+                <span class="text-xs dark:text-slate-500 text-slate-400 ml-auto">${formatSize(size)}</span>
+              </div>
+            `).join('')}
+          </div>
+          <div class="mt-4 pt-4 border-t dark:border-slate-700/20 border-slate-200/50">
+            <p class="text-sm dark:text-slate-400 text-slate-500"><i class="fas fa-file mr-1"></i>${stats.count} total files</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Account Settings -->
+      <div class="rounded-2xl p-6 dark:bg-[rgba(30,35,48,0.4)] bg-white/70 dark:border dark:border-slate-700/20 border border-slate-200/50 mb-6">
+        <h4 class="font-display font-semibold dark:text-white text-gray-900 mb-4">Account Settings</h4>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div>
+            <label class="text-xs dark:text-slate-400 text-slate-500 mb-1 block">Username</label>
+            <input type="text" id="profile-username" value="${S.user.username}" class="auth-input pl-4 text-sm">
+          </div>
+          <div>
+            <label class="text-xs dark:text-slate-400 text-slate-500 mb-1 block">Email</label>
+            <input type="email" id="profile-email" value="${S.user.email}" class="auth-input pl-4 text-sm" disabled>
+          </div>
+          <div>
+            <label class="text-xs dark:text-slate-400 text-slate-500 mb-1 block">New Password</label>
+            <input type="password" id="profile-newpass" class="auth-input pl-4 text-sm" placeholder="Leave empty to keep current">
+          </div>
+          <div>
+            <label class="text-xs dark:text-slate-400 text-slate-500 mb-1 block">Confirm Password</label>
+            <input type="password" id="profile-confirmpass" class="auth-input pl-4 text-sm" placeholder="Confirm new password">
+          </div>
+        </div>
+        <div class="flex justify-end mt-4">
+          <button onclick="saveProfile()" class="btn btn-primary text-sm"><i class="fas fa-check"></i>Save Changes</button>
+        </div>
+      </div>
+
+      <!-- Activity -->
+      <div class="rounded-2xl p-6 dark:bg-[rgba(30,35,48,0.4)] bg-white/70 dark:border dark:border-slate-700/20 border border-slate-200/50">
+        <h4 class="font-display font-semibold dark:text-white text-gray-900 mb-4">Recent Activity</h4>
+        <div class="space-y-2">
+          ${activity.length?activity.map(a=>`
+            <div class="flex items-center gap-3 py-2">
+              <div class="w-2 h-2 rounded-full bg-teal-500 flex-shrink-0"></div>
+              <span class="text-sm dark:text-slate-300 text-slate-600 flex-1">${a.action}</span>
+              <span class="text-xs dark:text-slate-500 text-slate-400">${formatDate(a.timestamp)}</span>
+            </div>
+          `).join(''):'<p class="text-sm dark:text-slate-500 text-slate-400">No activity yet</p>'}
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function saveProfile() {
+  const username = document.getElementById('profile-username').value.trim();
+  const newPass = document.getElementById('profile-newpass').value;
+  const confirmPass = document.getElementById('profile-confirmpass').value;
+
+  if(!username) return toast('Username is required','error');
+  if(newPass) {
+    if(newPass.length<6) return toast('Password must be at least 6 characters','error');
+    if(newPass!==confirmPass) return toast('Passwords do not match','error');
+    S.user.password = simpleHash(newPass);
+  }
+
+  S.user.username = username;
+  const users = getUsers();
+  const idx = users.findIndex(u=>u.id===S.user.id);
+  if(idx>=0) { users[idx]=S.user; saveUsers(users) }
+  addActivity(S.user.id, 'Profile updated');
+  toast('Profile saved','success');
+  renderSidebar();
+  updateTopbarUser();
+  renderContent();
+}
+
+// ===================== ADMIN PANEL =====================
+function renderAdmin() {
+  if(S.user.role!=='admin') return '<p class="text-red-400">Access denied</p>';
+  const users = getUsers();
+  const allFiles = [];
+  users.forEach(u => { allFiles.push(...LS.get('files_'+u.id,[])) });
+  const stats = getStorageStats();
+
+  return `
+    <div class="max-w-6xl mx-auto anim-fade">
+      <h2 class="font-display font-bold text-xl dark:text-white text-gray-900 mb-6">Admin Dashboard</h2>
+
+      <!-- Stats -->
+      <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
+        ${[
+          {icon:'fa-users',label:'Total Users',val:users.length,color:'#14b8a6'},
+          {icon:'fa-file',label:'Total Files',val:allFiles.length,color:'#f97316'},
+          {icon:'fa-hard-drive',label:'Storage Used',val:formatSize(allFiles.reduce((s,f)=>s+(f.size||0),0)),color:'#8b5cf6'},
+          {icon:'fa-share-nodes',label:'Shared Files',val:allFiles.filter(f=>f.shared).length,color:'#ef4444'},
+        ].map(s=>`
+          <div class="rounded-2xl p-5 dark:bg-[rgba(30,35,48,0.4)] bg-white/70 dark:border dark:border-slate-700/20 border border-slate-200/50">
+            <div class="w-10 h-10 rounded-xl flex items-center justify-center mb-3" style="background:${s.color}15"><i class="fas ${s.icon}" style="color:${s.color}"></i></div>
+            <p class="text-2xl font-display font-bold dark:text-white text-gray-900">${s.val}</p>
+            <p class="text-xs dark:text-slate-500 text-slate-400 mt-1">${s.label}</p>
+          </div>
+        `).join('')}
+      </div>
+
+      <!-- Users Table -->
+      <div class="rounded-2xl p-6 dark:bg-[rgba(30,35,48,0.4)] bg-white/70 dark:border dark:border-slate-700/20 border border-slate-200/50 mb-6">
+        <h4 class="font-display font-semibold dark:text-white text-gray-900 mb-4">Users Management</h4>
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm">
+            <thead><tr class="text-xs dark:text-slate-500 text-slate-400 uppercase">
+              <th class="text-left py-2 px-3">User</th><th class="text-left py-2 px-3">Email</th><th class="text-left py-2 px-3">Role</th><th class="text-left py-2 px-3">Files</th><th class="text-left py-2 px-3">Storage</th><th class="text-left py-2 px-3">Joined</th><th class="py-2 px-3"></th>
+            </tr></thead>
+            <tbody>
+              ${users.map(u=>{
+                const uFiles = LS.get('files_'+u.id,[]);
+                const uSize = uFiles.reduce((s,f)=>s+(f.size||0),0);
+                return `<tr class="dark:border-slate-700/10 border-slate-200/30 border-t">
+                  <td class="py-3 px-3 dark:text-white text-gray-900 font-medium">${u.username}</td>
+                  <td class="py-3 px-3 dark:text-slate-400 text-slate-500">${u.email}</td>
+                  <td class="py-3 px-3"><span class="badge ${u.role==='admin'?'badge-green':'tag'}">${u.role}</span></td>
+                  <td class="py-3 px-3 dark:text-slate-400 text-slate-500">${uFiles.length}</td>
+                  <td class="py-3 px-3 dark:text-slate-400 text-slate-500">${formatSize(uSize)}</td>
+                  <td class="py-3 px-3 dark:text-slate-500 text-slate-400">${formatDate(u.createdAt)}</td>
+                  <td class="py-3 px-3">${u.id!==S.user.id?`<button onclick="deleteUser('${u.id}')" class="text-red-400 hover:text-red-300 text-xs"><i class="fas fa-trash"></i></button>`:''}</td>
+                </tr>`;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- System -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div class="rounded-2xl p-6 dark:bg-[rgba(30,35,48,0.4)] bg-white/70 dark:border dark:border-slate-700/20 border border-slate-200/50">
+          <h4 class="font-display font-semibold dark:text-white text-gray-900 mb-4">System Info</h4>
+          <div class="space-y-3 text-sm">
+            <div class="flex justify-between"><span class="dark:text-slate-400 text-slate-500">Platform</span><span class="dark:text-white text-gray-900 font-medium">CloudVault v1.0</span></div>
+            <div class="flex justify-between"><span class="dark:text-slate-400 text-slate-500">Storage Engine</span><span class="dark:text-white text-gray-900 font-medium">IndexedDB + LocalStorage</span></div>
+            <div class="flex justify-between"><span class="dark:text-slate-400 text-slate-500">Auth</span><span class="dark:text-white text-gray-900 font-medium">Client-side JWT</span></div>
+            <div class="flex justify-between"><span class="dark:text-slate-400 text-slate-500">Encryption</span><span class="dark:text-white text-gray-900 font-medium">AES-256 (simulated)</span></div>
+            <div class="flex justify-between"><span class="dark:text-slate-400 text-slate-500">Uptime</span><span class="badge badge-green">Online</span></div>
+          </div>
+        </div>
+        <div class="rounded-2xl p-6 dark:bg-[rgba(30,35,48,0.4)] bg-white/70 dark:border dark:border-slate-700/20 border border-slate-200/50">
+          <h4 class="font-display font-semibold dark:text-white text-gray-900 mb-4">Quick Actions</h4>
+          <div class="space-y-2">
+            <button onclick="toast('System maintenance started','info')" class="w-full btn btn-ghost text-sm justify-start py-3"><i class="fas fa-wrench text-teal-500"></i>Run Maintenance</button>
+            <button onclick="toast('Cache cleared','success')" class="w-full btn btn-ghost text-sm justify-start py-3"><i class="fas fa-broom text-orange-500"></i>Clear Cache</button>
+            <button onclick="toast('Backup created','success')" class="w-full btn btn-ghost text-sm justify-start py-3"><i class="fas fa-database text-violet-500"></i>Create Backup</button>
+            <button onclick="if(confirm('This will delete all data. Continue?')){localStorage.clear();indexedDB.deleteDatabase('CloudVaultDB');location.reload()}" class="w-full btn btn-ghost text-sm justify-start py-3 text-red-400"><i class="fas fa-triangle-exclamation"></i>Reset System</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function deleteUser(userId) {
+  const users = getUsers().filter(u=>u.id!==userId);
+  saveUsers(users);
+  LS.remove('files_'+userId); LS.remove('folders_'+userId); LS.remove('activity_'+userId); LS.remove('trash_'+userId); LS.remove('notifications_'+userId);
+  toast('User deleted','success');
+  renderContent();
+}
+
+// ===================== FILE PREVIEW =====================
+async function previewFile(fileId) {
+  const files = getFiles();
+  const f = files.find(x=>x.id===fileId);
+  if(!f) { const tr=getTrash().find(x=>x.id===fileId); if(!tr) return; }
+  const file = f || getTrash().find(x=>x.id===fileId);
+  S.previewFile = file;
+  document.getElementById('preview-title').textContent = file.name;
+  const body = document.getElementById('preview-body');
+  const cat = file.category||getFileCategory(file.type,file.name);
+
+  if(cat==='image') {
+    const blob = await IDB.getBlob(file.id);
+    if(blob) { const url=URL.createObjectURL(blob); body.innerHTML=`<img src="${url}" alt="${file.name}">`; }
+    else body.innerHTML='<p class="dark:text-slate-400 text-slate-500">Preview not available</p>';
+  } else if(cat==='video') {
+    const blob = await IDB.getBlob(file.id);
+    if(blob) { const url=URL.createObjectURL(blob); body.innerHTML=`<video src="${url}" controls autoplay class="max-w-full max-h-full rounded-lg"></video>`; }
+    else body.innerHTML='<p class="dark:text-slate-400 text-slate-500">Preview not available</p>';
+  } else if(cat==='audio') {
+    const blob = await IDB.getBlob(file.id);
+    if(blob) { const url=URL.createObjectURL(blob); body.innerHTML=`<div class="text-center"><div class="w-24 h-24 rounded-2xl mx-auto mb-6 flex items-center justify-center" style="background:${getFileColor(cat)}15"><i class="fas fa-music text-4xl" style="color:${getFileColor(cat)}"></i></div><audio src="${url}" controls autoplay class="w-full max-w-md"></audio><p class="mt-4 dark:text-white text-gray-900 font-medium">${file.name}</p></div>`; }
+    else body.innerHTML='<p class="dark:text-slate-400 text-slate-500">Preview not available</p>';
+  } else if(cat==='pdf') {
+    const blob = await IDB.getBlob(file.id);
+    if(blob) { const url=URL.createObjectURL(blob); body.innerHTML=`<iframe src="${url}"></iframe>`; }
+    else body.innerHTML='<p class="dark:text-slate-400 text-slate-500">Preview not available</p>';
+  } else {
+    body.innerHTML=`
+      <div class="text-center">
+        <div class="w-24 h-24 rounded-2xl mx-auto mb-4 flex items-center justify-center" style="background:${getFileColor(cat)}15"><i class="fas ${getFileIcon(cat)} text-4xl" style="color:${getFileColor(cat)}"></i></div>
+        <h3 class="font-display font-bold dark:text-white text-gray-900 mb-1">${file.name}</h3>
+        <p class="dark:text-slate-400 text-slate-500 text-sm mb-4">${formatSize(file.size)} &middot; ${cat.toUpperCase()}</p>
+        <button onclick="downloadFile('${file.id}');closeModal('preview-modal')" class="btn btn-primary text-sm"><i class="fas fa-download"></i>Download</button>
+      </div>
+    `;
+  }
+
+  openModal('preview-modal');
+}
+
+function downloadCurrentPreview() {
+  if(S.previewFile) downloadFile(S.previewFile.id);
+}
+
+// ===================== SHARE MODAL =====================
+function showShareModal(fileId) {
+  const files = getFiles();
+  const f = files.find(x=>x.id===fileId);
+  if(!f) return;
+  S.shareFile = f;
+
+  const content = document.getElementById('share-content');
+  content.innerHTML = `
+    <div class="space-y-4">
+      <div class="flex items-center gap-3 p-3 rounded-xl dark:bg-slate-800/30 bg-slate-50">
+        <div class="w-10 h-10 rounded-lg flex items-center justify-center" style="background:${getFileColor(f.category||getFileCategory(f.type,f.name))}15">
+          <i class="fas ${getFileIcon(f.category||getFileCategory(f.type,f.name))}" style="color:${getFileColor(f.category||getFileCategory(f.type,f.name))}"></i>
+        </div>
+        <div class="flex-1 min-w-0">
+          <p class="text-sm font-medium dark:text-white text-gray-900 truncate">${f.name}</p>
+          <p class="text-xs dark:text-slate-500 text-slate-400">${formatSize(f.size)}</p>
+        </div>
+      </div>
+
+      ${f.shared?`
+        <div>
+          <label class="text-xs dark:text-slate-400 text-slate-500 mb-2 block">Share Link</label>
+          <div class="flex gap-2">
+            <input type="text" value="${window.location.origin}/s/${f.shareLink}" class="auth-input pl-3 text-xs flex-1" readonly id="share-link-input">
+            <button onclick="copyShareLink()" class="btn btn-primary text-xs py-2 px-3"><i class="fas fa-copy"></i></button>
+          </div>
+        </div>
+      `:''}
+
+      <div>
+        <label class="text-xs dark:text-slate-400 text-slate-500 mb-2 block">Access Mode</label>
+        <div class="grid grid-cols-2 gap-2">
+          <label class="flex items-center gap-2 p-3 rounded-xl cursor-pointer border transition-all ${!f.shared||f.sharePublic?'border-teal-500/30 dark:bg-teal-500/5 bg-teal-50':'dark:border-slate-700/20 border-slate-200'}">
+            <input type="radio" name="share-mode" value="public" ${!f.shared||f.sharePublic?'checked':''} class="accent-teal-500">
+            <div><p class="text-xs font-medium dark:text-white text-gray-900">Public</p><p class="text-[10px] dark:text-slate-500 text-slate-400">Anyone with link</p></div>
+          </label>
+          <label class="flex items-center gap-2 p-3 rounded-xl cursor-pointer border transition-all ${f.shared&&!f.sharePublic?'border-teal-500/30 dark:bg-teal-500/5 bg-teal-50':'dark:border-slate-700/20 border-slate-200'}">
+            <input type="radio" name="share-mode" value="private" ${f.shared&&!f.sharePublic?'checked':''} class="accent-teal-500">
+            <div><p class="text-xs font-medium dark:text-white text-gray-900">Private</p><p class="text-[10px] dark:text-slate-500 text-slate-400">Password protected</p></div>
+          </label>
+        </div>
+      </div>
+
+      <div>
+        <label class="text-xs dark:text-slate-400 text-slate-500 mb-2 block">Password Protection (optional)</label>
+        <input type="text" id="share-password" class="auth-input pl-3 text-sm" placeholder="Set a password" value="${f.sharePassword||''}">
+      </div>
+
+      <div>
+        <label class="text-xs dark:text-slate-400 text-slate-500 mb-2 block">Expiry Date (optional)</label>
+        <input type="datetime-local" id="share-expiry" class="auth-input pl-3 text-sm" value="${f.shareExpiry?new Date(f.shareExpiry).toISOString().slice(0,16):''}">
+      </div>
+
+      <div class="flex gap-2 pt-2">
+        ${f.shared?`
+          <button onclick="unshareFile('${f.id}')" class="btn btn-ghost text-xs flex-1 text-red-400 border-red-500/20"><i class="fas fa-link-slash"></i>Unshare</button>
+          <button onclick="updateShare('${f.id}')" class="btn btn-primary text-xs flex-1"><i class="fas fa-check"></i>Update</button>
+        `:`
+          <button onclick="createShare('${f.id}')" class="btn btn-primary text-xs flex-1"><i class="fas fa-share-nodes"></i>Create Share Link</button>
+        `}
+      </div>
+    </div>
+  `;
+  openModal('share-modal');
+}
+
+function createShare(fileId) {
+  const pub = document.querySelector('input[name="share-mode"]:checked')?.value !== 'private';
+  const pw = document.getElementById('share-password').value.trim();
+  const exp = document.getElementById('share-expiry').value;
+  shareFile(fileId, { public: pub, password: pw || null, expiry: exp ? new Date(exp).getTime() : null });
+  closeModal('share-modal');
+  renderContent();
+}
+
+function updateShare(fileId) {
+  const files = getFiles();
+  const f = files.find(x=>x.id===fileId);
+  if(!f) return;
+  const pub = document.querySelector('input[name="share-mode"]:checked')?.value !== 'private';
+  const pw = document.getElementById('share-password').value.trim();
+  const exp = document.getElementById('share-expiry').value;
+  f.sharePublic = pub;
+  f.sharePassword = pw || null;
+  f.shareExpiry = exp ? new Date(exp).getTime() : null;
+  f.updatedAt = Date.now();
+  saveFiles(files);
+  toast('Share settings updated','success');
+  closeModal('share-modal');
+}
+
+function unshareFile(fileId) {
+  const files = getFiles();
+  const f = files.find(x=>x.id===fileId);
+  if(!f) return;
+  f.shared = false; f.shareLink = null; f.sharePassword = null; f.shareExpiry = null; f.sharePublic = false;
+  f.updatedAt = Date.now();
+  saveFiles(files);
+  toast('Share removed','success');
+  closeModal('share-modal');
+  renderContent();
+}
+
+function copyShareLink() {
+  const inp = document.getElementById('share-link-input');
+  if(inp) {
+    navigator.clipboard.writeText(inp.value).then(()=>toast('Link copied to clipboard','success')).catch(()=>{
+      inp.select(); document.execCommand('copy'); toast('Link copied','success');
+    });
+  }
+}
+
+// ===================== CONTEXT MENUS =====================
+function showFileCtx(e, fileId) {
+  e.preventDefault(); e.stopPropagation();
+  const files = getFiles();
+  const f = files.find(x=>x.id===fileId);
+  if(!f) return;
+  const cat = f.category || getFileCategory(f.type, f.name);
+
+  const items = [
+    {icon:'fa-eye', label:'Preview', action:`previewFile('${f.id}')`},
+    {icon:'fa-download', label:'Download', action:`downloadFile('${f.id}')`},
+    {sep:true},
+    {icon:'fa-star', label:f.favorite?'Remove from Favorites':'Add to Favorites', action:`toggleFavorite('${f.id}');hideCtx()`},
+    {icon:'fa-pen', label:'Rename', action:`showRenameModal('${f.id}')`},
+    {icon:'fa-arrows-up-down-left-right', label:'Move', action:`showMoveModal(['${f.id}'],'move')`},
+    {icon:'fa-copy', label:'Copy', action:`showMoveModal(['${f.id}'],'copy')`},
+    {icon:'fa-share-nodes', label:'Share', action:`showShareModal('${f.id}')`},
+    {sep:true},
+    {icon:'fa-trash-can', label:'Move to Trash', action:`deleteFile('${f.id}');hideCtx()`, danger:true},
+  ];
+
+  renderCtx(e.clientX, e.clientY, items);
+}
+
+function showFolderCtx(e, folderId) {
+  e.preventDefault(); e.stopPropagation();
+  const items = [
+    {icon:'fa-folder-open', label:'Open', action:`navigateToFolder('${folderId}');hideCtx()`},
+    {icon:'fa-pen', label:'Rename', action:`showRenameFolderModal('${folderId}')`},
+    {sep:true},
+    {icon:'fa-trash-can', label:'Delete Folder', action:`deleteFolder('${folderId}');hideCtx()`, danger:true},
+  ];
+  renderCtx(e.clientX, e.clientY, items);
+}
+
+function showCtxFor(fileId) {
+  const el = event.target.closest('.file-card, .file-list-item');
+  if(!el) return;
+  const rect = el.getBoundingClientRect();
+  showFileCtx({preventDefault:()=>{}, stopPropagation:()=>{}, clientX:rect.right-10, clientY:rect.bottom+5}, fileId);
+}
+
+function renderCtx(x, y, items) {
+  const menu = document.getElementById('context-menu');
+  menu.innerHTML = items.map(it => {
+    if(it.sep) return '<div class="ctx-sep"></div>';
+    return `<div class="ctx-item ${it.danger?'text-red-400':''}" onclick="${it.action}"><i class="fas ${it.icon}"></i><span>${it.label}</span></div>`;
+  }).join('');
+
+  // Pozitsiyani sozlash
+  menu.style.display = 'block';
+  const mw = menu.offsetWidth, mh = menu.offsetHeight;
+  const ww = window.innerWidth, wh = window.innerHeight;
+  menu.style.left = (x + mw > ww ? ww - mw - 8 : x) + 'px';
+  menu.style.top = (y + mh > wh ? wh - mh - 8 : y) + 'px';
+}
+
+function hideCtx() {
+  document.getElementById('context-menu').style.display = 'none';
+}
+
+// ===================== RENAME =====================
+function showRenameModal(fileId) {
+  hideCtx();
+  const files = getFiles();
+  const f = files.find(x=>x.id===fileId);
+  if(!f) return;
+  S.renameId = fileId;
+  document.getElementById('rename-input').value = f.name;
+  openModal('rename-modal');
+  setTimeout(()=>{const inp=document.getElementById('rename-input');inp.focus();inp.setSelectionRange(0,f.name.lastIndexOf('.')>0?f.name.lastIndexOf('.'):f.name.length)},100);
+}
+
+function confirmRename() {
+  const newName = document.getElementById('rename-input').value.trim();
+  if(!newName) return toast('Name cannot be empty','error');
+  renameFile(S.renameId, newName);
+  closeModal('rename-modal');
+}
+
+function showRenameFolderModal(folderId) {
+  hideCtx();
+  const folders = getFolders();
+  const f = folders.find(x=>x.id===folderId);
+  if(!f) return;
+  S.renameId = folderId;
+  document.getElementById('rename-input').value = f.name;
+  openModal('rename-modal');
+  setTimeout(()=>{document.getElementById('rename-input').focus()},100);
+  // Rename tugmasini folder rename uchun o'zgartiramiz
+  document.getElementById('rename-input').onkeydown = (e) => { if(e.key==='Enter') confirmRenameFolder() };
+}
+
+function confirmRenameFolder() {
+  const newName = document.getElementById('rename-input').value.trim();
+  if(!newName) return toast('Name cannot be empty','error');
+  const folders = getFolders();
+  const f = folders.find(x=>x.id===S.renameId);
+  if(f) { f.name = newName; saveFolders(folders); toast('Folder renamed','success'); }
+  closeModal('rename-modal');
+  renderContent();
+}
+
+function deleteFolder(folderId) {
+  const folders = getFolders();
+  const files = getFiles();
+  // Folder ichidagi barcha fayllarni trash'ga o'tkazish
+  const filesInFolder = files.filter(f=>f.folderId===folderId);
+  const trash = getTrash();
+  filesInFolder.forEach(f => {
+    f.trashedAt = Date.now();
+    trash.push(f);
+    IDB.deleteBlob(f.id);
+  });
+  saveTrash(trash);
+  // Folder ichidagi subfolderlarni ham o'chirish
+  const subFolders = folders.filter(f=>f.parentId===folderId);
+  subFolders.forEach(sf => { sf.parentId = 'root' }); // subfolderlarni root'ga ko'taramiz
+  // Folderni o'chirish
+  const remaining = files.filter(f=>f.folderId!==folderId);
+  saveFiles(remaining);
+  const remainingFolders = folders.filter(f=>f.id!==folderId);
+  saveFolders(remainingFolders);
+  toast('Folder deleted','success');
+  renderContent(); renderSidebar();
+}
+
+// ===================== NEW FOLDER =====================
+function showNewFolderModal() {
+  document.getElementById('folder-input').value = '';
+  openModal('folder-modal');
+  setTimeout(()=>{document.getElementById('folder-input').focus()},100);
+}
+
+function confirmNewFolder() {
+  const name = document.getElementById('folder-input').value.trim();
+  if(!name) return toast('Folder name cannot be empty','error');
+  createFolder(name);
+  closeModal('folder-modal');
+}
+
+// ===================== MOVE / COPY =====================
+function showMoveModal(fileIds, mode) {
+  hideCtx();
+  S.moveIds = fileIds;
+  S.moveMode = mode;
+  S.moveTarget = 'root';
+  document.getElementById('move-title').innerHTML = `<i class="fas ${mode==='copy'?'fa-copy':'fa-arrows-up-down-left-right'} text-teal-500 mr-2"></i>${mode==='copy'?'Copy':'Move'} To`;
+
+  const folders = getFolders();
+  const list = document.getElementById('move-folder-list');
+  list.innerHTML = renderFolderTree(folders, null, 0);
+  openModal('move-modal');
+}
+
+function renderFolderTree(folders, parentId, depth) {
+  const children = folders.filter(f=>f.parentId===parentId && f.id!=='root');
+  if(!children.length && parentId===null) {
+    // Root darajada ham folderlar bo'lishi mumkin
+    const rootChildren = folders.filter(f=>(!f.parentId || f.parentId==='root') && f.id!=='root');
+    if(!rootChildren.length) return '<p class="text-sm dark:text-slate-500 text-slate-400 py-2 px-3">No folders available</p>';
+    return rootChildren.map(f=>`
+      <div class="ctx-item" onclick="selectMoveTarget('${f.id}')" id="move-target-${f.id}" style="padding-left:${16+depth*20}px">
+        <i class="fas fa-folder text-teal-500"></i><span>${f.name}</span>
+      </div>
+      ${renderFolderTree(folders, f.id, depth+1)}
+    `).join('');
+  }
+  return children.map(f=>`
+    <div class="ctx-item" onclick="selectMoveTarget('${f.id}')" id="move-target-${f.id}" style="padding-left:${16+depth*20}px">
+      <i class="fas fa-folder text-teal-500"></i><span>${f.name}</span>
+    </div>
+    ${renderFolderTree(folders, f.id, depth+1)}
+  `).join('');
+}
+
+function selectMoveTarget(folderId) {
+  S.moveTarget = folderId;
+  // Barcha aktivlarni olib tashlash
+  document.querySelectorAll('#move-folder-list .ctx-item').forEach(el=>el.classList.remove('active'));
+  const el = document.getElementById('move-target-'+folderId);
+  if(el) { el.classList.add('active'); el.style.background='rgba(20,184,166,0.1)'; }
+}
+
+function confirmMove() {
+  if(!S.moveIds.length) return;
+  moveFiles(S.moveIds, S.moveTarget, S.moveMode);
+  closeModal('move-modal');
+  S.moveIds = [];
+}
+
+// ===================== AVATAR =====================
+function openAvatarModal() {
+  openModal('avatar-modal');
+}
+
+function handleAvatarSelect(file) {
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    const container = document.getElementById('avatar-preview-container');
+    container.innerHTML = `<img src="${e.target.result}" class="w-full h-full object-cover">`;
+    S._pendingAvatar = e.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+function confirmAvatar() {
+  if(S._pendingAvatar) {
+    S.user.avatar = S._pendingAvatar;
+    const users = getUsers();
+    const idx = users.findIndex(u=>u.id===S.user.id);
+    if(idx>=0) { users[idx]=S.user; saveUsers(users) }
+    addActivity(S.user.id, 'Avatar updated');
+    toast('Avatar updated','success');
+    renderSidebar();
+    updateTopbarUser();
+    renderContent();
+  }
+  closeModal('avatar-modal');
+  S._pendingAvatar = null;
+}
+
+// ===================== FILE CLICK / SELECTION =====================
+function handleFileClick(e, fileId) {
+  if(e.ctrlKey || e.metaKey) {
+    if(S.selected.has(fileId)) S.selected.delete(fileId);
+    else S.selected.add(fileId);
+  } else if(e.shiftKey) {
+    S.selected.add(fileId);
+  } else {
+    S.selected.clear();
+    S.selected.add(fileId);
+  }
+  renderContent();
+}
+
+// ===================== MODAL OPEN / CLOSE =====================
+function openModal(id) {
+  const modal = document.getElementById(id);
+  modal.style.display = 'flex';
+  requestAnimationFrame(()=>modal.classList.add('active'));
+}
+
+function closeModal(id) {
+  const modal = document.getElementById(id);
+  modal.classList.remove('active');
+  setTimeout(()=>{ modal.style.display='none' },300);
+  // Preview modali uchun video/audio ni to'xtatish
+  if(id==='preview-modal') {
+    const video = modal.querySelector('video');
+    const audio = modal.querySelector('audio');
+    if(video) video.pause();
+    if(audio) audio.pause();
+    document.getElementById('preview-body').innerHTML = '';
+  }
+}
+
+// Modal tashqarisiga bosish
+document.addEventListener('click', (e) => {
+  // Context menu ni yopish
+  if(!e.target.closest('.context-menu')) hideCtx();
+  // Notification dropdown ni yopish
+  if(!e.target.closest('#notif-dropdown') && !e.target.closest('[onclick*="toggleNotif"]')) {
+    S.notifOpen = false;
+    document.getElementById('notif-dropdown').style.display = 'none';
+  }
+});
+
+// Modal overlay ga bosish
+document.querySelectorAll('.modal-overlay').forEach(modal => {
+  modal.addEventListener('click', (e) => {
+    if(e.target === modal) closeModal(modal.id);
+  });
+});
+
+// ===================== TOAST NOTIFICATIONS =====================
+function toast(message, type='info') {
+  const container = document.getElementById('toast-container');
+  const icons = {success:'fa-check-circle', error:'fa-circle-exclamation', info:'fa-circle-info', warning:'fa-triangle-exclamation'};
+  const t = document.createElement('div');
+  t.className = `toast toast-${type}`;
+  t.innerHTML = `<i class="fas ${icons[type]||icons.info}"></i><span>${message}</span>`;
+  container.appendChild(t);
+  requestAnimationFrame(()=>t.classList.add('show'));
+  setTimeout(()=>{
+    t.classList.remove('show');
+    setTimeout(()=>t.remove(), 350);
+  }, 3500);
+}
+
+// ===================== DRAG & DROP =====================
+let dragCounter = 0;
+
+document.addEventListener('dragenter', (e) => {
+  e.preventDefault();
+  if(!S.user) return;
+  dragCounter++;
+  document.getElementById('drop-overlay').classList.add('active');
+});
+
+document.addEventListener('dragleave', (e) => {
+  e.preventDefault();
+  dragCounter--;
+  if(dragCounter<=0) { dragCounter=0; document.getElementById('drop-overlay').classList.remove('active') }
+});
+
+document.addEventListener('dragover', (e) => { e.preventDefault() });
+
+document.addEventListener('drop', (e) => {
+  e.preventDefault();
+  dragCounter = 0;
+  document.getElementById('drop-overlay').classList.remove('active');
+  if(!S.user) return;
+  if(e.dataTransfer.files.length) handleFileSelect(e.dataTransfer.files);
+});
+
+// ===================== KEYBOARD SHORTCUTS =====================
+document.addEventListener('keydown', (e) => {
+  if(!S.user) {
+    // Auth ekranida Enter tugmasi
+    if(e.key==='Enter') {
+      if(document.getElementById('login-form').style.display!=='none') handleLogin();
+      else if(document.getElementById('register-form').style.display!=='none') handleRegister();
+    }
+    return;
+  }
+
+  // Ctrl/Cmd shortcuts
+  if(e.ctrlKey || e.metaKey) {
+    if(e.key==='u') { e.preventDefault(); triggerUpload() }
+    if(e.key==='n') { e.preventDefault(); showNewFolderModal() }
+    if(e.key==='a') { e.preventDefault(); /* Barcha fayllarni tanlash */ const ff=getFilteredFiles(); S.selected=new Set(ff.map(f=>f.id)); renderContent() }
+  }
+
+  // Delete
+  if(e.key==='Delete' && S.selected.size>0) {
+    S.selected.forEach(fid => deleteFile(fid));
+    S.selected.clear();
+  }
+
+  // Escape
+  if(e.key==='Escape') {
+    document.querySelectorAll('.modal-overlay.active').forEach(m=>closeModal(m.id));
+    hideCtx();
+    S.selected.clear();
+    renderContent();
+  }
+});
+
+// Rename va Folder modalda Enter
+document.getElementById('rename-input').addEventListener('keydown', (e) => {
+  if(e.key==='Enter') {
+    // Folder yoki file ekanligini tekshirish
+    const folders = getFolders();
+    if(folders.find(f=>f.id===S.renameId)) confirmRenameFolder();
+    else confirmRename();
+  }
+});
+document.getElementById('folder-input').addEventListener('keydown', (e) => {
+  if(e.key==='Enter') confirmNewFolder();
+});
+
+// ===================== IMAGE THUMBNAILS =====================
+async function loadThumbnails() {
+  const imgs = document.querySelectorAll('.lazy-thumb[data-fileid]');
+  for(const img of imgs) {
+    const fileId = img.dataset.fileid;
+    const blob = await IDB.getBlob(fileId);
+    if(blob) {
+      const url = URL.createObjectURL(blob);
+      img.src = url;
+      img.onerror = () => { img.style.display='none' };
+    }
+  }
+}
+
+// Har safar content render bo'lgandan keyin thumbnail larni yuklash
+const origRenderContent = renderContent;
+const patchedRenderContent = function() {
+  origRenderContent.call(this);
+  requestAnimationFrame(()=>setTimeout(loadThumbnails, 50));
+};
+renderContent = patchedRenderContent;
+
+// ===================== THEME INITIALIZATION =====================
+function initTheme() {
+  const saved = LS.get('theme','dark');
+  S.theme = saved;
+  document.documentElement.className = saved;
+  document.body.className = saved + ' font-body';
+  const btn = document.getElementById('theme-btn');
+  if(btn) btn.querySelector('i').className = saved==='dark'?'fas fa-moon':'fas fa-sun';
+}
+
+// ===================== VIEW MODE INIT =====================
+function initViewMode() {
+  const saved = LS.get('viewMode','grid');
+  S.viewMode = saved;
+  const btn = document.getElementById('view-toggle-btn');
+  if(btn) btn.querySelector('i').className = saved==='grid'?'fas fa-th':'fas fa-list';
+}
+
+// ===================== APP INITIALIZATION =====================
+async function initApp() {
+  try {
+    await IDB.init();
+  } catch(e) {
+    console.warn('IndexedDB init failed:', e);
+  }
+
+  initTheme();
+  initViewMode();
+
+  // Avvalgi sessiyani tekshirish
+  const userId = LS.get('currentUserId');
+  if(userId) {
+    const users = getUsers();
+    const user = users.find(u=>u.id===userId);
+    if(user) {
+      S.user = user;
+      initUserStorage(user.id);
+      showApp();
+      return;
+    }
+  }
+
+  // Auth ekranini ko'rsatish
+  document.getElementById('auth-screen').style.display = 'flex';
+  document.getElementById('app-screen').style.display = 'none';
+  showAuth('login');
+}
+
+// ===================== DEMO DATA GENERATOR =====================
+function generateDemoData() {
+  if(!S.user) return;
+  const existingFiles = getFiles();
+  if(existingFiles.length > 0) return; // Demo data allaqachon mavjud
+
+  const demoFolders = [
+    {id:uid(), name:'Documents', parentId:'root', createdAt:Date.now()-86400000*5},
+    {id:uid(), name:'Photos', parentId:'root', createdAt:Date.now()-86400000*4},
+    {id:uid(), name:'Music', parentId:'root', createdAt:Date.now()-86400000*3},
+    {id:uid(), name:'Videos', parentId:'root', createdAt:Date.now()-86400000*2},
+    {id:uid(), name:'Work', parentId:'root', createdAt:Date.now()-86400000},
+  ];
+
+  const folderIds = {};
+  demoFolders.forEach(df => { folderIds[df.name] = df.id });
+
+  saveFolders([...getFolders(), ...demoFolders]);
+
+  // Demo fayllar (blob siz, faqat metadata)
+  const demoFiles = [
+    {name:'Project_Proposal.pdf', size:2457600, type:'application/pdf', folderId:folderIds['Documents']},
+    {name:'Meeting_Notes.docx', size:156672, type:'application/vnd.openxmlformats-officedocument.wordprocessingml.document', folderId:folderIds['Documents']},
+    {name:'Budget_2024.xlsx', size:891200, type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', folderId:folderIds['Documents']},
+    {name:'Presentation_Final.pptx', size:5242880, type:'application/vnd.openxmlformats-officedocument.presentationml.presentation', folderId:folderIds['Documents']},
+    {name:'sunset_landscape.jpg', size:3145728, type:'image/jpeg', folderId:folderIds['Photos']},
+    {name:'portrait_photo.png', size:4194304, type:'image/png', folderId:folderIds['Photos']},
+    {name:'vacation_pic.webp', size:2097152, type:'image/webp', folderId:folderIds['Photos']},
+    {name:'favorite_song.mp3', size:7340032, type:'audio/mpeg', folderId:folderIds['Music']},
+    {name:'podcast_episode.mp3', size:52428800, type:'audio/mpeg', folderId:folderIds['Music']},
+    {name:'tutorial_video.mp4', size:157286400, type:'video/mp4', folderId:folderIds['Videos']},
+    {name:'demo_clip.mp4', size:52428800, type:'video/mp4', folderId:folderIds['Videos']},
+    {name:'project_source.zip', size:10485760, type:'application/zip', folderId:folderIds['Work']},
+    {name:'design_mockup.fig', size:8388608, type:'application/octet-stream', folderId:folderIds['Work']},
+    {name:'README.md', size:4096, type:'text/markdown', folderId:'root'},
+    {name:'notes.txt', size:2048, type:'text/plain', folderId:'root'},
+  ];
+
+  const files = demoFiles.map(df => ({
+    id: uid(), name: df.name, type: df.type, size: df.size,
+    category: getFileCategory(df.type, df.name), folderId: df.folderId,
+    favorite: Math.random() > 0.7, shared: Math.random() > 0.8,
+    shareLink: Math.random() > 0.8 ? uid().slice(0,10) : null,
+    sharePassword: null, shareExpiry: null, sharePublic: true,
+    createdAt: Date.now() - Math.floor(Math.random()*86400000*30),
+    updatedAt: Date.now() - Math.floor(Math.random()*86400000*7)
+  }));
+
+  saveFiles(files);
+  addActivity(S.user.id, 'Demo data generated');
+  addNotification(S.user.id, 'Welcome to CloudVault! Demo files have been added.');
+  renderContent();
+  renderSidebar();
+  toast('Demo files added to your storage','info');
+}
+
+// ===================== RESPONSIVE HANDLER =====================
+function handleResize() {
+  const sb = document.getElementById('sidebar');
+  const ov = document.getElementById('sidebar-overlay');
+  if(window.innerWidth > 768) {
+    sb.classList.remove('open');
+    ov.classList.remove('active');
+  }
+}
+window.addEventListener('resize', handleResize);
+
+// ===================== ONLINE/OFFLINE STATUS =====================
+window.addEventListener('online', () => toast('Connection restored','success'));
+window.addEventListener('offline', () => toast('You are offline. Changes will sync when reconnected.','warning'));
+
+// ===================== SERVICE WORKER REGISTRATION (PWA) =====================
+if('serviceWorker' in navigator) {
+  // PWA uchun service worker - production da alohida fayl bo'ladi
+  // Demo uchun bu qism skip qilinadi
+}
+
+// ===================== BEFOREUNLOAD -esda qoldirish =====================
+window.addEventListener('beforeunload', () => {
+  if(S.user) {
+    addActivity(S.user.id, 'Session ended');
+  }
+});
+
+// ===================== PASTE EVENT - klipboarddan rasm yuklash =====================
+document.addEventListener('paste', (e) => {
+  if(!S.user) return;
+  const items = e.clipboardData?.items;
+  if(!items) return;
+  const files = [];
+  for(const item of items) {
+    if(item.kind==='file') {
+      const file = item.getAsFile();
+      if(file) files.push(file);
+    }
+  }
+  if(files.length) {
+    handleFileSelect(files);
+    toast(`${files.length} file(s) pasted from clipboard`,'info');
+  }
+});
+
+// ===================== APP START =====================
+initApp();
+</script>
+
+<!--
+=============================================================
+CLOUDVAULT — TO'LIQ LOYIHA STRUKTURASI VA DEPLOYMENT QO'LLANMASI
+=============================================================
+
+Quyidagi qismlar production loyiha uchun kerak bo'ladigan
+barcha fayllar, ularning tarkibi va deploy qilish bosqichlarini
+ko'rsatadi. Yuqoridagi bitta HTML fayl to'liq ishlaydi,
+lekin production uchun quyidagi struktura tavsiya etiladi.
+
+=============================================================
+1. LOYIHA STRUKTURASI (FOLDER STRUCTURE)
+=============================================================
+
+cloudvault/
+├── client/                          # Frontend - Next.js
+│   ├── public/
+│   │   ├── icons/
+│   │   │   ├── favicon.ico
+│   │   │   ├── icon-192.png
+│   │   │   └── icon-512.png
+│   │   ├── manifest.json
+│   │   └── sw.js
+│   ├── src/
+│   │   ├── app/
+│   │   │   ├── layout.tsx
+│   │   │   ├── page.tsx
+│   │   │   ├── globals.css
+│   │   │   ├── (auth)/
+│   │   │   │   ├── login/page.tsx
+│   │   │   │   ├── register/page.tsx
+│   │   │   │   └── forgot-password/page.tsx
+│   │   │   ├── (dashboard)/
+│   │   │   │   ├── layout.tsx
+│   │   │   │   ├── page.tsx             # My Files
+│   │   │   │   ├── recent/page.tsx
+│   │   │   │   ├── favorites/page.tsx
+│   │   │   │   ├── shared/page.tsx
+│   │   │   │   ├── trash/page.tsx
+│   │   │   │   └── admin/page.tsx
+│   │   │   └── share/[link]/page.tsx
+│   │   ├── components/
+│   │   │   ├── ui/
+│   │   │   │   ├── Button.tsx
+│   │   │   │   ├── Input.tsx
+│   │   │   │   ├── Modal.tsx
+│   │   │   │   ├── Toast.tsx
+│   │   │   │   ├── Dropdown.tsx
+│   │   │   │   ├── Skeleton.tsx
+│   │   │   │   └── Badge.tsx
+│   │   │   ├── layout/
+│   │   │   │   ├── Sidebar.tsx
+│   │   │   │   ├── Topbar.tsx
+│   │   │   │   └── Breadcrumb.tsx
+│   │   │   ├── files/
+│   │   │   │   ├── FileCard.tsx
+│   │   │   │   ├── FileList.tsx
+│   │   │   │   ├── FileGrid.tsx
+│   │   │   │   ├── FilePreview.tsx
+│   │   │   │   ├── UploadZone.tsx
+│   │   │   │   ├── UploadProgress.tsx
+│   │   │   │   ├── ContextMenu.tsx
+│   │   │   │   ├── ShareModal.tsx
+│   │   │   │   ├── RenameModal.tsx
+│   │   │   │   └── MoveModal.tsx
+│   │   │   ├── auth/
+│   │   │   │   ├── LoginForm.tsx
+│   │   │   │   ├── RegisterForm.tsx
+│   │   │   │   └── ForgotPasswordForm.tsx
+│   │   │   ├── profile/
+│   │   │   │   ├── ProfileCard.tsx
+│   │   │   │   ├── StorageStats.tsx
+│   │   │   │   └── ActivityLog.tsx
+│   │   │   └── admin/
+│   │   │       ├── Dashboard.tsx
+│   │   │       ├── UsersTable.tsx
+│   │   │       └── SystemInfo.tsx
+│   │   ├── hooks/
+│   │   │   ├── useAuth.ts
+│   │   │   ├── useFiles.ts
+│   │   │   ├── useFolders.ts
+│   │   │   ├── useTheme.ts
+│   │   │   ├── useUpload.ts
+│   │   │   └── useToast.ts
+│   │   ├── stores/
+│   │   │   ├── authStore.ts
+│   │   │   ├── fileStore.ts
+│   │   │   └── uiStore.ts
+│   │   ├── lib/
+│   │   │   ├── api.ts
+│   │   │   ├── utils.ts
+│   │   │   └── constants.ts
+│   │   └── types/
+│   │       └── index.ts
+│   ├── tailwind.config.ts
+│   ├── next.config.js
+│   ├── tsconfig.json
+│   └── package.json
+│
+├── server/                          # Backend - Node.js + Express
+│   ├── src/
+│   │   ├── index.ts                 # Entry point
+│   │   ├── app.ts                   # Express app
+│   │   ├── config/
+│   │   │   ├── database.ts
+│   │   │   ├── storage.ts
+│   │   │   └── env.ts
+│   │   ├── middleware/
+│   │   │   ├── auth.ts              # JWT authentication
+│   │   │   ├── rateLimit.ts
+│   │   │   ├── validation.ts
+│   │   │   ├── errorHandler.ts
+│   │   │   └── upload.ts            # Multer config
+│   │   ├── routes/
+│   │   │   ├── auth.routes.ts
+│   │   │   ├── file.routes.ts
+│   │   │   ├── folder.routes.ts
+│   │   │   ├── share.routes.ts
+│   │   │   ├── user.routes.ts
+│   │   │   └── admin.routes.ts
+│   │   ├── controllers/
+│   │   │   ├── auth.controller.ts
+│   │   │   ├── file.controller.ts
+│   │   │   ├── folder.controller.ts
+│   │   │   ├── share.controller.ts
+│   │   │   ├── user.controller.ts
+│   │   │   └── admin.controller.ts
+│   │   ├── services/
+│   │   │   ├── auth.service.ts
+│   │   │   ├── file.service.ts
+│   │   │   ├── folder.service.ts
+│   │   │   ├── share.service.ts
+│   │   │   ├── storage.service.ts
+│   │   │   ├── email.service.ts
+│   │   │   └── encryption.service.ts
+│   │   ├── models/
+│   │   │   ├── User.ts
+│   │   │   ├── File.ts
+│   │   │   ├── Folder.ts
+│   │   │   ├── Share.ts
+│   │   │   └── Activity.ts
+│   │   ├── types/
+│   │   │   └── index.ts
+│   │   └── utils/
+│   │       ├── jwt.ts
+│   │       ├── hash.ts
+│   │       └── helpers.ts
+│   ├── tsconfig.json
+│   └── package.json
+│
+├── docker-compose.yml
+├── nginx.conf
+├── .env.example
+├── .gitignore
+└── README.md
+
+=============================================================
+2. MUHIM FAYLLAR TARKIBI
+=============================================================
+-->
+
+<!--
+=== client/public/manifest.json ===
+{
+  "name": "CloudVault - Secure Cloud Storage",
+  "short_name": "CloudVault",
+  "description": "Store, share, and manage your files securely in the cloud",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0b0e14",
+  "theme_color": "#14b8a6",
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
+-->
+
+<!--
+=== client/package.json ===
+{
+  "name": "cloudvault-client",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "next lint"
+  },
+  "dependencies": {
+    "next": "^14.1.0",
+    "react": "^18.2.0",
+    "react-dom": "^18.2.0",
+    "framer-motion": "^11.0.0",
+    "zustand": "^4.5.0",
+    "axios": "^1.6.0",
+    "react-hot-toast": "^2.4.0",
+    "react-dropzone": "^14.2.0",
+    "lucide-react": "^0.300.0",
+    "date-fns": "^3.0.0",
+    "@tanstack/react-query": "^5.0.0"
+  },
+  "devDependencies": {
+    "typescript": "^5.3.0",
+    "@types/react": "^18.2.0",
+    "@types/node": "^20.0.0",
+    "tailwindcss": "^3.4.0",
+    "autoprefixer": "^10.4.0",
+    "postcss": "^8.4.0",
+    "eslint": "^8.0.0",
+    "eslint-config-next": "^14.1.0"
+  }
+}
+-->
+
+<!--
+=== server/package.json ===
+{
+  "name": "cloudvault-server",
+  "version": "1.0.0",
+  "scripts": {
+    "dev": "ts-node-dev --respawn src/index.ts",
+    "build": "tsc",
+    "start": "node dist/index.js"
+  },
+  "dependencies": {
+    "express": "^4.18.0",
+    "mongoose": "^8.0.0",
+    "jsonwebtoken": "^9.0.0",
+    "bcryptjs": "^2.4.3",
+    "multer": "^1.4.5-lts.1",
+    "cors": "^2.8.5",
+    "helmet": "^7.1.0",
+    "express-rate-limit": "^7.1.0",
+    "nodemailer": "^6.9.0",
+    "crypto-js": "^4.2.0",
+    "uuid": "^9.0.0",
+    "dotenv": "^16.3.0",
+    "aws-sdk": "^2.1500.0",
+    "sharp": "^0.33.0",
+    "zod": "^3.22.0",
+    "compression": "^1.7.4",
+    "morgan": "^1.10.0"
+  },
+  "devDependencies": {
+    "typescript": "^5.3.0",
+    "@types/express": "^4.17.0",
+    "@types/multer": "^1.4.0",
+    "@types/jsonwebtoken": "^9.0.0",
+    "@types/bcryptjs": "^2.4.0",
+    "@types/cors": "^2.8.0",
+    "@types/nodemailer": "^6.4.0",
+    "@types/crypto-js": "^4.2.0",
+    "@types/uuid": "^9.0.0",
+    "ts-node-dev": "^2.0.0"
+  }
+}
+-->
+
+<!--
+=== .env.example ===
+# Server
+PORT=5000
+NODE_ENV=production
+
+# Database
+MONGODB_URI=mongodb+srv://user:pass@cluster.mongodb.net/cloudvault
+
+# JWT
+JWT_SECRET=your-super-secret-jwt-key-change-in-production
+JWT_EXPIRES_IN=7d
+JWT_REFRESH_SECRET=your-refresh-token-secret
+JWT_REFRESH_EXPIRES_IN=30d
+
+# AWS S3
+AWS_ACCESS_KEY_ID=your-access-key
+AWS_SECRET_ACCESS_KEY=your-secret-key
+AWS_REGION=us-east-1
+AWS_S3_BUCKET=cloudvault-storage
+
+# Email (SMTP)
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=587
+SMTP_USER=your-email@gmail.com
+SMTP_PASS=your-app-password
+
+# Frontend URL
+CLIENT_URL=https://your-domain.com
+
+# Encryption
+ENCRYPTION_KEY=your-32-char-encryption-key-here
+
+# Storage Limits
+DEFAULT_STORAGE_LIMIT=1073741824
+MAX_FILE_SIZE=104857600
+-->
+
+<!--
+=== server/src/index.ts ===
+import express from 'express';
+import cors from 'cors';
+import helmet from 'helmet';
+import compression from 'compression';
+import morgan from 'morgan';
+import rateLimit from 'express-rate-limit';
+import dotenv from 'dotenv';
+import { connectDB } from './config/database';
+import authRoutes from './routes/auth.routes';
+import fileRoutes from './routes/file.routes';
+import folderRoutes from './routes/folder.routes';
+import shareRoutes from './routes/share.routes';
+import userRoutes from './routes/user.routes';
+import adminRoutes from './routes/admin.routes';
+import { errorHandler } from './middleware/errorHandler';
+
+dotenv.config();
+
+const app = express();
+
+// Security middleware
+app.use(helmet());
+app.use(cors({ origin: process.env.CLIENT_URL, credentials: true }));
+app.use(compression());
+app.use(morgan('combined'));
+app.use(express.json({ limit: '100mb' }));
+
+// Rate limiting
+app.use(rateLimit({ windowMs: 15 * 60 * 1000, max: 100 }));
+
+// Routes
+app.use('/api/auth', authRoutes);
+app.use('/api/files', fileRoutes);
+app.use('/api/folders', folderRoutes);
+app.use('/api/shares', shareRoutes);
+app.use('/api/users', userRoutes);
+app.use('/api/admin', adminRoutes);
+
+// Health check
+app.get('/api/health', (_, res) => res.json({ status: 'ok', uptime: process.uptime() }));
+
+// Error handler
+app.use(errorHandler);
+
+const PORT = process.env.PORT || 5000;
+
+connectDB().then(() => {
+  app.listen(PORT, () => console.log(`Server running on port ${PORT}`));
+});
+-->
+
+<!--
+=== server/src/models/User.ts ===
+import mongoose, { Document, Schema } from 'mongoose';
+import bcrypt from 'bcryptjs';
+
+export interface IUser extends Document {
+  username: string;
+  email: string;
+  password: string;
+  avatar?: string;
+  role: 'user' | 'admin';
+  storageLimit: number;
+  emailVerified: boolean;
+  refreshToken?: string;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const UserSchema = new Schema<IUser>({
+  username: { type: String, required: true, unique: true, trim: true, minlength: 3 },
+  email: { type: String, required: true, unique: true, lowercase: true },
+  password: { type: String, required: true, minlength: 6 },
+  avatar: { type: String, default: null },
+  role: { type: String, enum: ['user', 'admin'], default: 'user' },
+  storageLimit: { type: Number, default: 1073741824 },
+  emailVerified: { type: Boolean, default: false },
+  refreshToken: { type: String }
+}, { timestamps: true });
+
+UserSchema.pre('save', async function(next) {
+  if (!this.isModified('password')) return next();
+  this.password = await bcrypt.hash(this.password, 12);
+  next();
+});
+
+UserSchema.methods.comparePassword = async function(candidate: string) {
+  return bcrypt.compare(candidate, this.password);
+};
+
+export default mongoose.model<IUser>('User', UserSchema);
+-->
+
+<!--
+=== server/src/models/File.ts ===
+import mongoose, { Document, Schema } from 'mongoose';
+
+export interface IFile extends Document {
+  name: string;
+  originalName: string;
+  mimeType: string;
+  size: number;
+  category: string;
+  storageKey: string;
+  thumbnailKey?: string;
+  folderId: mongoose.Types.ObjectId;
+  userId: mongoose.Types.ObjectId;
+  favorite: boolean;
+  encrypted: boolean;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const FileSchema = new Schema<IFile>({
+  name: { type: String, required: true },
+  originalName: { type: String, required: true },
+  mimeType: { type: String, required: true },
+  size: { type: Number, required: true },
+  category: { type: String, required: true },
+  storageKey: { type: String, required: true },
+  thumbnailKey: { type: String },
+  folderId: { type: Schema.Types.ObjectId, ref: 'Folder', required: true },
+  userId: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+  favorite: { type: Boolean, default: false },
+  encrypted: { type: Boolean, default: false }
+}, { timestamps: true });
+
+FileSchema.index({ userId: 1, folderId: 1 });
+FileSchema.index({ userId: 1, name: 'text' });
+
+export default mongoose.model<IFile>('File', FileSchema);
+-->
+
+<!--
+=== docker-compose.yml ===
+version: '3.8'
+services:
+  client:
+    build: ./client
+    ports:
+      - "3000:3000"
+    environment:
+      - NEXT_PUBLIC_API_URL=http://server:5000/api
+    depends_on:
+      - server
+
+  server:
+    build: ./server
+    ports:
+      - "5000:5000"
+    environment:
+      - MONGODB_URI=mongodb://mongo:27017/cloudvault
+      - JWT_SECRET=production-secret-change-me
+    depends_on:
+      - mongo
+
+  mongo:
+    image: mongo:7
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo_data:/data/db
+
+  minio:
+    image: minio/minio
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin
+    volumes:
+      - minio_data:/data
+    command: server /data --console-address ":9001"
+
+volumes:
+  mongo_data:
+  minio_data:
+-->
+
+<!--
+=== README.md ===
+# CloudVault - Secure Cloud Storage Platform
+
+## Overview
+CloudVault is a modern, secure cloud storage platform inspired by Google Drive, Dropbox, and Telegram Saved Messages. It allows users to store, manage, share, and preview files of any type with end-to-end security.
+
+## Features
+- Authentication (Register, Login, Forgot Password, JWT)
+- File upload with drag & drop, multi-file, progress bar
+- Folder creation and management
+- File operations: rename, move, copy, delete, favorite
+- Media preview (images, video, audio, PDF)
+- Share system with public/private links, passwords, expiry
+- Trash bin with restore capability
+- Activity log and notifications
+- Admin panel with user management and analytics
+- Dark/Light theme
+- Responsive design (mobile-first)
+- PWA support
+- Keyboard shortcuts
+- Clipboard paste upload
+
+## Tech Stack
+- Frontend: Next.js 14, React 18, TypeScript, Tailwind CSS, Framer Motion
+- Backend: Node.js, Express, TypeScript
+- Database: MongoDB (Mongoose)
+- Storage: AWS S3 / MinIO
+- Auth: JWT, bcrypt
+- Deployment: Docker, Vercel, Railway
+
+## Quick Start
+
+### Using the standalone HTML demo
+Open `index.html` in any modern browser. All data is stored locally using IndexedDB and localStorage.
+
+### Production deployment
+
+1. Clone the repository:
+   git clone https://github.com/your-org/cloudvault.git
+   cd cloudvault
+
+2. Set up environment variables:
+   cp .env.example .env
+   # Edit .env with your configuration
+
+3. Using Docker Compose:
+   docker-compose up -d
+
+4. Or manually:
+   # Start MongoDB locally or use Atlas
+   # Start the server
+   cd server && npm install && npm run dev
+   # Start the client
+   cd client && npm install && npm run dev
+
+5. Open http://localhost:3000
+
+## API Endpoints
+
+### Auth
+- POST /api/auth/register
+- POST /api/auth/login
+- POST /api/auth/refresh
+- POST /api/auth/forgot-password
+- POST /api/auth/verify-email
+- POST /api/auth/logout
+
+### Files
+- GET /api/files?folderId=xxx
+- POST /api/files/upload (multipart)
+- GET /api/files/:id
+- GET /api/files/:id/download
+- PUT /api/files/:id/rename
+- PUT /api/files/:id/move
+- PUT /api/files/:id/favorite
+- DELETE /api/files/:id
+
+### Folders
+- GET /api/folders?parentId=xxx
+- POST /api/folders
+- PUT /api/folders/:id/rename
+- DELETE /api/folders/:id
+
+### Shares
+- POST /api/shares
+- GET /api/shares/:link
+- PUT /api/shares/:id
+- DELETE /api/shares/:id
+
+### Users
+- GET /api/users/me
+- PUT /api/users/me
+- PUT /api/users/me/password
+- POST /api/users/me/avatar
+
+### Admin
+- GET /api/admin/stats
+- GET /api/admin/users
+- DELETE /api/admin/users/:id
+- GET /api/admin/files
+
+## Security
+- JWT with refresh tokens
+- bcrypt password hashing (12 rounds)
+- Helmet.js security headers
+- Rate limiting
+- File type validation
+- File size limits
+- CORS configuration
+- Input sanitization
+- Encrypted file storage (AES-256)
+
+## License
+MIT
+-->
+
+</body>
+</html>
